@@ -61,3 +61,15 @@ resetDemoData();
 // 2. Xóa sạch toàn bộ dữ liệu (đơn hàng, đánh giá, giỏ hàng, địa chỉ lưu) để test trên dữ liệu trống:
 clearDemoData();
 ```
+
+## Tài khoản kiểm thử
+
+| Số điện thoại | Tên | Vai trò |
+|---|---|---|
+| 0901234561 | Nguyễn Thị Minh Thư | Chủ cửa hàng (owner) |
+| 0901234562 | Lê Ngọc Minh Anh | Khách hàng (customer) |
+| 0901234567 | Trần Hoàng Nam | Khách hàng (customer) |
+| 0901234563 | Phạm Thanh Thảo | Nhân viên bán hàng (sales) |
+| 0901234564 | Võ Hoàng Yến | Nhân viên CSKH (support) |
+| 0901234565 | Đặng Quốc Huy | Nhân viên kho (warehouse) |
+| 0901234566 | Nguyễn Minh Khôi | Nhân viên giao hàng (delivery) |
