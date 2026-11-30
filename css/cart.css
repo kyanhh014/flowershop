@@ -98,6 +98,25 @@
     line-height: 1.4;
 }
 
+.cart-item-warning--adjusted {
+    color: #8a4b08;
+}
+
+.cart-stock-adjust-notice {
+    margin: 0 0 12px;
+    padding: 10px 14px;
+    border: 1px solid #f0c27b;
+    border-left: 4px solid #d97706;
+    border-radius: 8px;
+    background: #fffaf0;
+    color: #7c3f04;
+    font-size: .88rem;
+    line-height: 1.45;
+}
+.cart-stock-adjust-notice[hidden] {
+    display: none;
+}
+
 .cart-adjust-stock-btn {
     margin-left: 8px;
     padding: 0;
