@@ -47,8 +47,22 @@
     "description": "Tulip hồng thanh nhã, được nhập mới và bảo quản mát mỗi ngày.",
     "price": 58000,
     "unit": "cành",
-    "stock": 36,
+    "stock": 5,
     "symbol": "❀",
+    "style": "pink"
+  },
+  {
+    "id": "peony-pastel",
+    "group": "hoa",
+    "name": "Mẫu đơn kem hồng",
+    "category": "Hoa nhập khẩu",
+    "variety": "Sarah Bernhardt",
+    "description": "Mẫu đơn nhập khẩu theo mùa (hiện cửa hàng đã tạm ngừng kinh doanh mẫu này).",
+    "price": 85000,
+    "unit": "cành",
+    "stock": 0,
+    "status": "discontinued",
+    "symbol": "✿",
     "style": "pink"
   },
   {
