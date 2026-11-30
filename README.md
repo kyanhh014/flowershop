@@ -50,11 +50,17 @@ Sau đó mở trình duyệt tại:
 - Trang đăng nhập: [http://localhost:8000](http://localhost:8000)
 - Trang chủ công khai: [http://localhost:8000/home.html](http://localhost:8000/home.html)
 
-> **Khôi phục dữ liệu mẫu (`complete v4`) & Xóa sạch dữ liệu:**
-> - Lần đầu mở ứng dụng, hệ thống tự động nạp bộ dữ liệu mẫu chuẩn hóa **`2026-complete-demo-v4`**.
-> - Bất cứ lúc nào trong quá trình kiểm thử, bấm menu **Tài khoản** trên thanh điều hướng (`nav`), bạn có sẵn 2 nút tiện ích:
->   1. **`Khôi phục dữ liệu mẫu`**: Đưa toàn bộ giỏ hàng, đơn hàng, đánh giá và tồn kho quay về đúng trạng thái bản mẫu `complete v4` ban đầu.
->   2. **`Xóa sạch dữ liệu`**: Xóa trắng toàn bộ đơn hàng, đánh giá, giỏ hàng và địa chỉ đã lưu để kiểm thử từ đầu trên dữ liệu trống.
+### Lệnh làm mới / xóa dữ liệu trong DevTools Console (F12)
+
+Lần đầu mở ứng dụng, hệ thống tự động nạp bộ dữ liệu mẫu chuẩn hóa **`2026-complete-demo-v4`**. Khi đã kiểm thử xong và muốn dựng lại bộ dữ liệu mẫu `complete v4` ban đầu hoặc xóa trắng dữ liệu, nhấn **`F12` → chọn tab `Console`** trên trình duyệt và chạy lệnh tương ứng:
+
+```js
+// 1. Khôi phục toàn bộ giỏ hàng, đơn hàng, đánh giá, tồn kho về bản mẫu complete v4 ban đầu:
+resetDemoData();
+
+// 2. Xóa sạch toàn bộ dữ liệu (đơn hàng, đánh giá, giỏ hàng, địa chỉ lưu) để test trên dữ liệu trống:
+clearDemoData();
+```
 
 ---
 

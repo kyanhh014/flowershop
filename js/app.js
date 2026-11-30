@@ -966,6 +966,18 @@ function seedDemoCustomerOrders() {
   resetToInitialDemoData();
 }
 
+window.resetDemoData = function resetDemoData() {
+  resetToInitialDemoData();
+  console.log("[Hoa Xinh] Đã khôi phục bộ dữ liệu mẫu complete v4 ban đầu.");
+  location.reload();
+};
+
+window.clearDemoData = function clearDemoData() {
+  clearAllDemoData();
+  console.log("[Hoa Xinh] Đã xóa sạch toàn bộ dữ liệu đơn hàng, đánh giá, giỏ hàng và địa chỉ đã lưu.");
+  location.reload();
+};
+
 function makeElement(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -1176,84 +1188,6 @@ function createAccountMenu(account) {
       })
     );
   }
-
-  function openDemoDataConfirmModal({ title, message, confirmLabel, confirmClass, successTitle, successMessage, onExecute }) {
-    const backdrop = makeElement("div", "modal-backdrop");
-    backdrop.style.zIndex = "1200";
-    const modal = makeElement("div", "modal-content");
-    modal.append(
-      makeElement("h3", "", title),
-      makeElement("p", "", message)
-    );
-    const btnGroup = makeElement("div", "modal-buttons");
-    const cancelBtn = makeElement("button", "button", "Hủy");
-    cancelBtn.type = "button";
-    const confirmBtn = makeElement("button", `button ${confirmClass}`, confirmLabel);
-    confirmBtn.type = "button";
-    cancelBtn.addEventListener("click", () => backdrop.remove());
-    confirmBtn.addEventListener("click", () => {
-      onExecute();
-      modal.replaceChildren();
-      const notice = makeElement("p", "modal-success-notice", successMessage);
-      notice.setAttribute("role", "status");
-      modal.append(
-        makeElement("h3", "", successTitle),
-        notice
-      );
-      window.setTimeout(() => {
-        location.reload();
-      }, 1200);
-    });
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) backdrop.remove();
-    });
-    btnGroup.append(cancelBtn, confirmBtn);
-    modal.append(btnGroup);
-    backdrop.append(modal);
-    document.body.append(backdrop);
-  }
-
-  const divider = document.createElement("hr");
-  divider.className = "account-menu-divider";
-  const resetDemoBtn = Object.assign(document.createElement("button"), {
-    className: "account-menu-item",
-    type: "button",
-    textContent: "Khôi phục dữ liệu mẫu"
-  });
-  resetDemoBtn.addEventListener("click", () => {
-    trigger.setAttribute("aria-expanded", "false");
-    menu.hidden = true;
-    openDemoDataConfirmModal({
-      title: "Khôi phục dữ liệu mẫu",
-      message: "Bạn có muốn đưa toàn bộ giỏ hàng, đơn hàng, đánh giá và tồn kho trở về bản dữ liệu mẫu ban đầu (complete v4) không?",
-      confirmLabel: "Khôi phục",
-      confirmClass: "button-primary",
-      successTitle: "Đã khôi phục dữ liệu mẫu",
-      successMessage: "Đã trở về bộ dữ liệu mẫu complete v4 ban đầu. Trang đang tự động tải lại...",
-      onExecute: () => resetToInitialDemoData()
-    });
-  });
-
-  const clearDataBtn = Object.assign(document.createElement("button"), {
-    className: "account-menu-item account-menu-item--danger",
-    type: "button",
-    textContent: "Xóa sạch dữ liệu"
-  });
-  clearDataBtn.addEventListener("click", () => {
-    trigger.setAttribute("aria-expanded", "false");
-    menu.hidden = true;
-    openDemoDataConfirmModal({
-      title: "Xóa sạch dữ liệu",
-      message: "Bạn có chắc chắn muốn xóa toàn bộ đơn hàng, đánh giá, giỏ hàng và địa chỉ đã lưu không?",
-      confirmLabel: "Xóa sạch",
-      confirmClass: "button-outline-danger",
-      successTitle: "Đã xóa sạch dữ liệu",
-      successMessage: "Đã xóa toàn bộ dữ liệu phát sinh trên trình duyệt. Trang đang tự động tải lại...",
-      onExecute: () => clearAllDemoData()
-    });
-  });
-
-  menu.append(divider, resetDemoBtn, clearDataBtn);
   trigger.addEventListener("click", () => {
     const expanded = trigger.getAttribute("aria-expanded") === "true";
     trigger.setAttribute("aria-expanded", String(!expanded));
@@ -1901,33 +1835,80 @@ function initializeProfile() {
   form.elements.namedItem("name").value = account.name || "";
   form.elements.namedItem("phone").value = account.phone;
 
-  // Initialize Customer Stats & Sổ địa chỉ nếu là khách hàng
+  document.querySelectorAll("[data-password-toggle]").forEach((button) => {
+    const targetInput = document.querySelector(`#${button.dataset.passwordToggle}`);
+    if (!targetInput) return;
+    const syncToggleVisibility = () => {
+      const hasValue = targetInput.value.length > 0;
+      button.hidden = !hasValue;
+      if (!hasValue) {
+        targetInput.type = "password";
+        button.setAttribute("aria-label", "Hiện mật khẩu");
+        button.setAttribute("aria-pressed", "false");
+        button.classList.remove("is-visible");
+      }
+    };
+    syncToggleVisibility();
+    targetInput.addEventListener("input", syncToggleVisibility);
+    button.addEventListener("click", () => {
+      const showingPassword = targetInput.type === "password";
+      targetInput.type = showingPassword ? "text" : "password";
+      button.setAttribute("aria-label", showingPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu");
+      button.setAttribute("aria-pressed", String(showingPassword));
+      button.classList.toggle("is-visible", showingPassword);
+    });
+  });
+
+  const passwordForm = document.querySelector("#password-form");
+  const passwordMessage = document.querySelector("#password-message");
+  if (passwordForm && passwordMessage) {
+    passwordForm.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const data = new FormData(passwordForm);
+      const currentPassword = String(data.get("currentPassword") || "");
+      const newPassword = String(data.get("newPassword") || "");
+      const confirmPassword = String(data.get("confirmPassword") || "");
+      passwordMessage.hidden = true;
+      if (currentPassword !== accountPassword(account)) {
+        passwordMessage.textContent = "Mật khẩu hiện tại chưa chính xác.";
+        passwordMessage.hidden = false;
+        return;
+      }
+      if (newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+        passwordMessage.textContent = "Mật khẩu mới phải có ít nhất 8 ký tự, gồm cả chữ cái và chữ số.";
+        passwordMessage.hidden = false;
+        return;
+      }
+      if (newPassword !== confirmPassword) {
+        passwordMessage.textContent = "Mật khẩu xác nhận không khớp.";
+        passwordMessage.hidden = false;
+        return;
+      }
+      const passwordOverrides = JSON.parse(localStorage.getItem(PASSWORD_OVERRIDES_KEY) || "{}");
+      passwordOverrides[account.accountId] = newPassword;
+      localStorage.setItem(PASSWORD_OVERRIDES_KEY, JSON.stringify(passwordOverrides));
+      passwordForm.reset();
+      passwordForm.querySelectorAll("[data-password-toggle]").forEach((button) => {
+        const targetInput = document.querySelector(`#${button.dataset.passwordToggle}`);
+        if (targetInput) targetInput.type = "password";
+        button.hidden = true;
+        button.setAttribute("aria-label", "Hiện mật khẩu");
+        button.setAttribute("aria-pressed", "false");
+        button.classList.remove("is-visible");
+      });
+      passwordMessage.textContent = "Mật khẩu đã được cập nhật thành công.";
+      passwordMessage.hidden = false;
+    });
+  }
+
+  // Initialize Sổ địa chỉ nếu là khách hàng
   if (account.role === "customer") {
-    const statsContainer = document.querySelector("#customer-stats");
+    const profileLayout = document.querySelector(".profile-layout");
     const addressCard = document.querySelector("#address-book-card");
     const addressList = document.querySelector("#address-list");
     const addAddressForm = document.querySelector("#add-address-form");
     const addressMessage = document.querySelector("#address-message");
-
-    function renderCustomerStats() {
-      if (!statsContainer) return;
-      const orders = storedArray(CUSTOMER_ORDERS_KEY, "Saved demo orders").filter((o) => o.customerPhone === account.phone);
-      const totalSpent = orders.reduce((sum, o) => sum + (o.total || 0), 0);
-      const addresses = storedArray(`${CUSTOMER_ADDRESSES_KEY_PREFIX}${account.phone}`, "Saved customer addresses");
-
-      statsContainer.replaceChildren();
-      const stats = [
-        { label: "Tổng đơn hàng", value: orders.length },
-        { label: "Tổng chi tiêu", value: currency.format(totalSpent) },
-        { label: "Địa chỉ đã lưu", value: addresses.length }
-      ];
-      stats.forEach((st) => {
-        const card = makeElement("div", "customer-stat-card");
-        card.append(makeElement("div", "stat-number", String(st.value)), makeElement("div", "stat-label", st.label));
-        statsContainer.append(card);
-      });
-      statsContainer.hidden = false;
-    }
+    profileLayout?.classList.add("has-address-book");
 
     function openAddressOptionsModal(addresses, index, recipient) {
       const backdrop = makeElement("div", "modal-backdrop");
@@ -1997,7 +1978,6 @@ function initializeProfile() {
       const addresses = storedArray(`${CUSTOMER_ADDRESSES_KEY_PREFIX}${account.phone}`, "Saved customer addresses");
       if (addresses.length === 0) {
         addressList.append(makeElement("p", "empty-state", "Chưa có địa chỉ nhận hàng nào được lưu."));
-        renderCustomerStats();
         return;
       }
       addresses.forEach((addr, index) => {
@@ -2031,7 +2011,6 @@ function initializeProfile() {
         });
         addressList.append(item);
       });
-      renderCustomerStats();
     }
 
     if (addAddressForm) {
@@ -2066,7 +2045,6 @@ function initializeProfile() {
     }
 
     renderAddressBook();
-    renderCustomerStats();
   }
 
   form.addEventListener("submit", (event) => {
