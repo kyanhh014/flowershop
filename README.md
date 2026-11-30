@@ -50,7 +50,7 @@ Sau đó mở trình duyệt tại:
 - Trang đăng nhập: [http://localhost:8000](http://localhost:8000)
 - Trang chủ công khai: [http://localhost:8000/home.html](http://localhost:8000/home.html)
 
-> **Tự động làm mới dữ liệu mẫu:** Ngay lần đầu mở phiên bản này, hệ thống tự động xóa các dữ liệu đơn hàng/giỏ hàng/đánh giá cũ từ phiên trước và nạp bộ dữ liệu mẫu chuẩn hóa (`2026-complete-demo-v3`). Nếu muốn đặt lại toàn bộ dữ liệu mẫu về trạng thái ban đầu bất cứ lúc nào, mở Console (F12) gõ `localStorage.clear(); location.reload();`.
+> **Tự động làm mới dữ liệu mẫu:** Ngay lần đầu mở phiên bản này, hệ thống tự động xóa các dữ liệu đơn hàng/giỏ hàng/đánh giá cũ từ phiên trước và nạp bộ dữ liệu mẫu chuẩn hóa (`2026-complete-demo-v4`). Nếu muốn đặt lại toàn bộ dữ liệu mẫu về trạng thái ban đầu bất cứ lúc nào, mở Console (F12) gõ `localStorage.clear(); location.reload();`.
 
 ---
 
@@ -75,7 +75,7 @@ Tất cả các tài khoản mặc định dùng chung mật khẩu: **`hoaxinh1
 ### 4.1. Quản lý giỏ hàng & các trường hợp tồn kho / ngừng kinh doanh
 Đăng nhập tài khoản **`0901234562`** (`hoaxinh123`) → Mở **Giỏ hàng**:
 - **Sản phẩm hợp lệ:** `Hoa hồng đỏ` (6 cành / tồn 120) và `Giấy gói hoa hồng phấn` (2 tờ / tồn 60).
-- **Sản phẩm vượt số lượng tồn kho hiện tại:** `Tulip hồng` đang có **9 cành** trong giỏ trong khi tồn kho thực tế chỉ còn **5 cành** → Hiển thị nhãn `Vượt tồn kho` kèm nút nhanh **`Giảm về tối đa (5)`** (hoặc bấm `-` để đưa về mức tồn hợp lệ).
+- **Sản phẩm vượt số lượng tồn kho hiện tại:** `Tulip hồng` ban đầu có **9 cành** trong giỏ trong khi tồn kho thực tế chỉ còn **5 cành** → Ngay khi mở trang Giỏ hàng (hoặc khi khách gõ số lớn hơn tồn kho), hệ thống **tự động cập nhật đưa số lượng về mức tối đa tồn kho hiện tại (`5 cành`)** và hiển thị thông báo thích hợp cho khách hàng.
 - **Sản phẩm đã ngừng kinh doanh:** `Mẫu đơn kem hồng` hiển thị nhãn `Đã ngừng kinh doanh`, khóa tăng giảm số lượng và ẩn khỏi danh sách bán ngoài cửa hàng.
 - **Chặn đặt hàng khi giỏ chưa hợp lệ:** Bấm **Đặt hàng** khi chưa xử lý 2 mặt hàng trên sẽ hiển thị thông báo nhắc kiểm tra lại.
 - **Xóa từng dòng / xóa đã chọn / xóa toàn bộ:** Bấm xóa sẽ mở hộp thoại xác nhận (nút `Hủy` / `Xóa`); sau khi xác nhận, thông báo thành công hiển thị ngay trong hộp thoại và tự động đóng sau 3 giây.
