@@ -199,7 +199,7 @@ a { color: inherit; }
   z-index: 10;
   top: 100%;
   right: 0;
-  min-width: 205px;
+  min-width: 220px;
   padding: 7px;
   border: 1px solid #e8bbc6;
   border-radius: 0 0 10px 10px;
@@ -220,6 +220,19 @@ a { color: inherit; }
   cursor: pointer;
 }
 .account-menu-item:hover, .account-menu-item:focus-visible { background: var(--rose-100); }
+.account-menu-divider {
+  height: 1px;
+  margin: 5px 4px;
+  border: 0;
+  background: #efd4dc;
+}
+.account-menu-item--danger {
+  color: #c62828;
+}
+.account-menu-item--danger:hover,
+.account-menu-item--danger:focus-visible {
+  background: #ffebee;
+}
 .profile-card { width: 100%; }
 .nav-link svg {
   width: 1.35rem;

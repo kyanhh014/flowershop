@@ -50,7 +50,11 @@ Sau đó mở trình duyệt tại:
 - Trang đăng nhập: [http://localhost:8000](http://localhost:8000)
 - Trang chủ công khai: [http://localhost:8000/home.html](http://localhost:8000/home.html)
 
-> **Tự động làm mới dữ liệu mẫu:** Ngay lần đầu mở phiên bản này, hệ thống tự động xóa các dữ liệu đơn hàng/giỏ hàng/đánh giá cũ từ phiên trước và nạp bộ dữ liệu mẫu chuẩn hóa (`2026-complete-demo-v4`). Nếu muốn đặt lại toàn bộ dữ liệu mẫu về trạng thái ban đầu bất cứ lúc nào, mở Console (F12) gõ `localStorage.clear(); location.reload();`.
+> **Khôi phục dữ liệu mẫu (`complete v4`) & Xóa sạch dữ liệu:**
+> - Lần đầu mở ứng dụng, hệ thống tự động nạp bộ dữ liệu mẫu chuẩn hóa **`2026-complete-demo-v4`**.
+> - Bất cứ lúc nào trong quá trình kiểm thử, bấm menu **Tài khoản** trên thanh điều hướng (`nav`), bạn có sẵn 2 nút tiện ích:
+>   1. **`Khôi phục dữ liệu mẫu`**: Đưa toàn bộ giỏ hàng, đơn hàng, đánh giá và tồn kho quay về đúng trạng thái bản mẫu `complete v4` ban đầu.
+>   2. **`Xóa sạch dữ liệu`**: Xóa trắng toàn bộ đơn hàng, đánh giá, giỏ hàng và địa chỉ đã lưu để kiểm thử từ đầu trên dữ liệu trống.
 
 ---
 
@@ -107,12 +111,12 @@ Tất cả các tài khoản mặc định dùng chung mật khẩu: **`hoaxinh1
      - Đơn **`#HX-2604`** (khách `0901234562`, COD `185.000 ₫`): Bắt buộc tích ô *"Xác nhận đã thu đủ 185.000 ₫ tiền mặt"* rồi bấm **Xác nhận giao hàng thành công** → Đơn chuyển sang `Đã giao` và `Đã thanh toán`.
      - Đơn **`#HX-2605`** (khách `0901234567`, COD `155.000 ₫`): Có thể thử nút **Giao không thành công / Hẹn lại** để chuyển về `Chờ giao lại` hoặc hủy giao hoàn tồn kho.
 2. Đăng xuất và đăng nhập lại **Khách hàng 1** (`0901234562` / `hoaxinh123`) → Vào **Đơn hàng**:
-   - Đơn **`#HX-2604`** vừa được shipper giao xong lập tức cập nhật sang trạng thái **Đã giao** và xuất hiện nút **`Đánh giá (còn 24h)`** để khách hàng gửi đánh giá ngay!
+   - Đơn **`#HX-2604`** vừa được shipper giao xong lập tức cập nhật sang trạng thái **Đã giao** và xuất hiện nút **`Đánh giá`** để khách hàng gửi đánh giá ngay!
 
 ### 4.4. Kiểm thử đánh giá sản phẩm (Kéo thả ảnh, giới hạn 24 giờ & sửa trong 15 ngày)
 - **Xem đánh giá có sẵn trên sản phẩm:** Mở các sản phẩm **Hoa hồng đỏ**, **Tulip vàng**, **Hướng dương**, **Giỏ hoa mây**, **Lá khuynh diệp**, **Ruy băng satin**, **Thiệp hoa tươi** để xem điểm sao trung bình, nhận xét và hình ảnh đánh giá mẫu có sẵn.
 - **Kiểm thử đủ 4 mốc thời gian đánh giá trên tài khoản `0901234562`** (mục **Đơn hàng** → tab **Hoàn thành**):
-  1. **Đơn `#HX-2606`** *(giao cách đây 3 giờ — chưa đánh giá)*: Hiện nút **`Đánh giá (còn 21h)`** → Cho phép chọn sao, nhập nhận xét và **kéo thả nhiều hình ảnh/video trực tiếp vào khung tải lên**.
-  2. **Đơn `#HX-2607`** *(giao cách đây 36 giờ — chưa đánh giá)*: Hiển thị **`Quá hạn đánh giá (24 giờ)`** — khóa gửi đánh giá mới do đã quá 24 giờ từ lúc nhận hàng.
-  3. **Đơn `#HX-2608`** *(giao & đã đánh giá cách đây 4 ngày)*: Hiện nút **`Sửa đánh giá (còn 11 ngày)`** — cho phép sửa số sao, nội dung và thêm/gỡ ảnh đánh giá vì vẫn trong hạn 15 ngày.
-  4. **Đơn `#HX-2609`** *(giao & đã đánh giá cách đây 20 ngày)*: Hiển thị **`Đã đánh giá · Hết hạn sửa (15 ngày)`** — khóa chỉnh sửa do đã quá 15 ngày.
+  1. **Đơn `#HX-2606`** *(giao cách đây 3 giờ — chưa đánh giá)*: Hiện nút **`Đánh giá`** → Cho phép chọn sao, nhập nhận xét và **kéo thả nhiều hình ảnh/video trực tiếp vào khung tải lên**.
+  2. **Đơn `#HX-2607`** *(giao cách đây 36 giờ — chưa đánh giá)*: Hiển thị **`Quá hạn đánh giá`** — khóa gửi đánh giá mới do đã quá 24 giờ từ lúc nhận hàng.
+  3. **Đơn `#HX-2608`** *(giao & đã đánh giá cách đây 4 ngày)*: Hiện nút **`Sửa đánh giá`** — cho phép sửa số sao, nội dung và thêm/gỡ ảnh đánh giá vì vẫn trong hạn 15 ngày.
+  4. **Đơn `#HX-2609`** *(giao & đã đánh giá cách đây 20 ngày)*: Hiển thị **`Đã đánh giá`** — khóa chỉnh sửa do đã quá 15 ngày.

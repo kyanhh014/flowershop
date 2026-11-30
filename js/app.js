@@ -15,6 +15,7 @@ const PROMOTIONS_STORAGE_KEY = "hoaxinh-demo-promotions";
 const STOCK_OVERRIDES_KEY = "hoaxinh-demo-stock-overrides";
 const DEMO_DATA_VERSION_KEY = "hoaxinh-demo-data-version";
 const CURRENT_DEMO_DATA_VERSION = "2026-complete-demo-v4";
+const CLEARED_DEMO_DATA_STATE = `${CURRENT_DEMO_DATA_VERSION}:cleared`;
 
 function isProductDiscontinued(product) {
   return !product || product.status === "discontinued";
@@ -360,40 +361,36 @@ function evaluateOrderReviewEligibility(phone, order, nowMs = Date.now()) {
     const completedMs = getOrderCompletedTimestamp(order);
     const elapsedMs = Math.max(0, nowMs - completedMs);
     if (elapsedMs <= REVIEW_CREATE_WINDOW_MS) {
-      const remainingHours = Math.max(1, Math.ceil((REVIEW_CREATE_WINDOW_MS - elapsedMs) / (60 * 60 * 1000)));
       return {
         state: "can_create",
         canCreate: true,
         canEdit: false,
-        remainingHours,
-        label: `Đánh giá (còn ${remainingHours}h)`
+        label: "Đánh giá"
       };
     }
     return {
       state: "expired_create",
       canCreate: false,
       canEdit: false,
-      label: "Quá hạn đánh giá (24 giờ)"
+      label: "Quá hạn đánh giá"
     };
   }
 
   const firstReviewMs = Date.parse(existingReviews[0]?.createdAt || "") || getOrderCompletedTimestamp(order);
   const elapsedEditMs = Math.max(0, nowMs - firstReviewMs);
   if (elapsedEditMs <= REVIEW_EDIT_WINDOW_MS) {
-    const remainingDays = Math.max(1, Math.ceil((REVIEW_EDIT_WINDOW_MS - elapsedEditMs) / (24 * 60 * 60 * 1000)));
     return {
       state: "can_edit",
       canCreate: false,
       canEdit: true,
-      remainingDays,
-      label: `Sửa đánh giá (còn ${remainingDays} ngày)`
+      label: "Sửa đánh giá"
     };
   }
   return {
     state: "expired_edit",
     canCreate: false,
     canEdit: false,
-    label: "Đã đánh giá · Hết hạn sửa (15 ngày)"
+    label: "Đã đánh giá"
   };
 }
 
@@ -463,15 +460,11 @@ function createDemoReviewSvg(bgHex, accentHex, symbol, caption) {
   return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
 }
 
-function seedDemoCustomerOrders() {
-  if (localStorage.getItem(DEMO_DATA_VERSION_KEY) === CURRENT_DEMO_DATA_VERSION) {
-    return;
-  }
-
-  // Xóa sạch dữ liệu cũ trong localStorage để khởi tạo bộ dữ liệu mẫu đồng bộ mới
+function wipeAllStoredDemoKeys() {
   [
     CUSTOMER_ORDERS_KEY,
     CUSTOMER_REVIEWS_KEY,
+    CUSTOMER_CONTACTS_KEY,
     STOCK_OVERRIDES_KEY,
     PROMOTIONS_STORAGE_KEY,
     ACCOUNT_OVERRIDES_KEY,
@@ -483,6 +476,15 @@ function seedDemoCustomerOrders() {
       localStorage.removeItem(key);
     }
   });
+}
+
+function clearAllDemoData() {
+  wipeAllStoredDemoKeys();
+  localStorage.setItem(DEMO_DATA_VERSION_KEY, CLEARED_DEMO_DATA_STATE);
+}
+
+function resetToInitialDemoData() {
+  wipeAllStoredDemoKeys();
 
   const now = Date.now();
   const hourMs = 60 * 60 * 1000;
@@ -494,7 +496,8 @@ function seedDemoCustomerOrders() {
   const shipperPhone = "0901234566";
   const shipperName = "Nguyễn Minh Khôi";
 
-  // 1. Giỏ hàng mẫu của khách 0901234562: có đủ mặt hàng hợp lệ, vượt tồn kho hiện tại và ngừng kinh doanh
+  // 1. Giỏ hàng mẫu của khách 0901234562: có đủ mặt hàng hợp lệ, vượt tồn kho hiện tại (Tulip hồng: 9 > tồn 5) và ngừng kinh doanh
+  localStorage.setItem(STOCK_OVERRIDES_KEY, JSON.stringify({ "tulip-pink": 5 }));
   saveCustomerCart(primaryPhone, [
     { id: "rose-red", name: "Hoa hồng đỏ", price: 18000, unit: "cành", quantity: 6 },
     { id: "tulip-pink", name: "Tulip hồng", price: 58000, unit: "cành", quantity: 9 },
@@ -955,6 +958,14 @@ function seedDemoCustomerOrders() {
   localStorage.setItem(DEMO_DATA_VERSION_KEY, CURRENT_DEMO_DATA_VERSION);
 }
 
+function seedDemoCustomerOrders() {
+  const currentState = localStorage.getItem(DEMO_DATA_VERSION_KEY);
+  if (currentState === CURRENT_DEMO_DATA_VERSION || currentState === CLEARED_DEMO_DATA_STATE) {
+    return;
+  }
+  resetToInitialDemoData();
+}
+
 function makeElement(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -1165,6 +1176,84 @@ function createAccountMenu(account) {
       })
     );
   }
+
+  function openDemoDataConfirmModal({ title, message, confirmLabel, confirmClass, successTitle, successMessage, onExecute }) {
+    const backdrop = makeElement("div", "modal-backdrop");
+    backdrop.style.zIndex = "1200";
+    const modal = makeElement("div", "modal-content");
+    modal.append(
+      makeElement("h3", "", title),
+      makeElement("p", "", message)
+    );
+    const btnGroup = makeElement("div", "modal-buttons");
+    const cancelBtn = makeElement("button", "button", "Hủy");
+    cancelBtn.type = "button";
+    const confirmBtn = makeElement("button", `button ${confirmClass}`, confirmLabel);
+    confirmBtn.type = "button";
+    cancelBtn.addEventListener("click", () => backdrop.remove());
+    confirmBtn.addEventListener("click", () => {
+      onExecute();
+      modal.replaceChildren();
+      const notice = makeElement("p", "modal-success-notice", successMessage);
+      notice.setAttribute("role", "status");
+      modal.append(
+        makeElement("h3", "", successTitle),
+        notice
+      );
+      window.setTimeout(() => {
+        location.reload();
+      }, 1200);
+    });
+    backdrop.addEventListener("click", (e) => {
+      if (e.target === backdrop) backdrop.remove();
+    });
+    btnGroup.append(cancelBtn, confirmBtn);
+    modal.append(btnGroup);
+    backdrop.append(modal);
+    document.body.append(backdrop);
+  }
+
+  const divider = document.createElement("hr");
+  divider.className = "account-menu-divider";
+  const resetDemoBtn = Object.assign(document.createElement("button"), {
+    className: "account-menu-item",
+    type: "button",
+    textContent: "Khôi phục dữ liệu mẫu"
+  });
+  resetDemoBtn.addEventListener("click", () => {
+    trigger.setAttribute("aria-expanded", "false");
+    menu.hidden = true;
+    openDemoDataConfirmModal({
+      title: "Khôi phục dữ liệu mẫu",
+      message: "Bạn có muốn đưa toàn bộ giỏ hàng, đơn hàng, đánh giá và tồn kho trở về bản dữ liệu mẫu ban đầu (complete v4) không?",
+      confirmLabel: "Khôi phục",
+      confirmClass: "button-primary",
+      successTitle: "Đã khôi phục dữ liệu mẫu",
+      successMessage: "Đã trở về bộ dữ liệu mẫu complete v4 ban đầu. Trang đang tự động tải lại...",
+      onExecute: () => resetToInitialDemoData()
+    });
+  });
+
+  const clearDataBtn = Object.assign(document.createElement("button"), {
+    className: "account-menu-item account-menu-item--danger",
+    type: "button",
+    textContent: "Xóa sạch dữ liệu"
+  });
+  clearDataBtn.addEventListener("click", () => {
+    trigger.setAttribute("aria-expanded", "false");
+    menu.hidden = true;
+    openDemoDataConfirmModal({
+      title: "Xóa sạch dữ liệu",
+      message: "Bạn có chắc chắn muốn xóa toàn bộ đơn hàng, đánh giá, giỏ hàng và địa chỉ đã lưu không?",
+      confirmLabel: "Xóa sạch",
+      confirmClass: "button-outline-danger",
+      successTitle: "Đã xóa sạch dữ liệu",
+      successMessage: "Đã xóa toàn bộ dữ liệu phát sinh trên trình duyệt. Trang đang tự động tải lại...",
+      onExecute: () => clearAllDemoData()
+    });
+  });
+
+  menu.append(divider, resetDemoBtn, clearDataBtn);
   trigger.addEventListener("click", () => {
     const expanded = trigger.getAttribute("aria-expanded") === "true";
     trigger.setAttribute("aria-expanded", String(!expanded));
@@ -1258,7 +1347,7 @@ function initializeNavigation() {
 }
 
 async function loadAccounts() {
-  const response = await fetch(new URL("data/accounts.json", document.baseURI));
+  const response = await fetch(new URL("data/accounts.json", document.baseURI), { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`Could not load data/accounts.json (${response.status})`);
   }
@@ -1288,7 +1377,7 @@ async function loadAccounts() {
 }
 
 async function loadFlowers() {
-  const response = await fetch(new URL("data/flowers.json", document.baseURI));
+  const response = await fetch(new URL("data/flowers.json", document.baseURI), { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`Could not load data/flowers.json (${response.status})`);
   }
@@ -1340,7 +1429,7 @@ async function loadPromotions() {
     promotions = saved;
     return promotions;
   }
-  const response = await fetch(new URL("data/promotions.json", document.baseURI));
+  const response = await fetch(new URL("data/promotions.json", document.baseURI), { cache: "no-store" });
   if (!response.ok) {
     throw new Error(`Could not load data/promotions.json (${response.status})`);
   }
@@ -2548,13 +2637,9 @@ function renderCart(account, moduleView) {
   const cartSection = makeElement("section", "cart-content");
   const feedback = makeElement("p", "form-message");
   feedback.hidden = true;
-  const stockAdjustNotice = makeElement("p", "cart-stock-adjust-notice");
-  stockAdjustNotice.setAttribute("role", "status");
-  stockAdjustNotice.hidden = true;
 
   // Tự động đưa các sản phẩm vượt quá tồn kho hiện tại (còn hàng > 0) về đúng mức tối đa tồn kho
   let cartAutoAdjusted = false;
-  const adjustedDescriptions = [];
   cart.forEach((entry) => {
     const targetFlower = flowers.find((f) => f.id === entry.id);
     if (!isProductDiscontinued(targetFlower) && targetFlower.stock > 0 && entry.quantity > targetFlower.stock) {
@@ -2563,25 +2648,10 @@ function renderCart(account, moduleView) {
       entry.autoAdjustedFrom = previousQuantity;
       cartAutoAdjusted = true;
     }
-    if (
-      !isProductDiscontinued(targetFlower) &&
-      targetFlower.stock > 0 &&
-      Number.isInteger(entry.autoAdjustedFrom) &&
-      entry.autoAdjustedFrom > targetFlower.stock &&
-      entry.quantity === targetFlower.stock
-    ) {
-      adjustedDescriptions.push(
-        `"${entry.name}" (điều chỉnh từ ${entry.autoAdjustedFrom} về tối đa ${targetFlower.stock} ${entry.unit})`
-      );
-    }
   });
   if (cartAutoAdjusted) {
     saveCustomerCart(account.phone, cart);
     updateCartCount(account.phone);
-  }
-  if (adjustedDescriptions.length) {
-    stockAdjustNotice.textContent = `Số lượng trong giỏ vượt quá tồn kho hiện tại nên hệ thống đã tự động cập nhật về mức tối đa còn sẵn: ${adjustedDescriptions.join("; ")}.`;
-    stockAdjustNotice.hidden = false;
   }
 
   const listHeader = makeElement("div", "cart-list-header");
@@ -2767,7 +2837,17 @@ function renderCart(account, moduleView) {
           return;
         }
         delete item.autoAdjustedFrom;
-        if (rowAdjustNote) {
+        if (clampedToMax) {
+          row.classList.add("cart-row--overstock");
+          if (!row.querySelector(".cart-item-badge--overstock")) {
+            productHeading.append(makeElement("span", "cart-item-badge cart-item-badge--overstock", `Tối đa tồn kho (${availableStock})`));
+          }
+          if (!rowAdjustNote) {
+            rowAdjustNote = makeElement("p", "cart-item-warning cart-item-warning--adjusted", "");
+            details.append(rowAdjustNote);
+          }
+          rowAdjustNote.textContent = `Số lượng vượt tồn kho hiện tại nên đã được tự động đưa về mức tối đa ${availableStock} ${item.unit}.`;
+        } else if (rowAdjustNote) {
           rowAdjustNote.remove();
           rowAdjustNote = null;
           row.classList.remove("cart-row--overstock");
@@ -2777,13 +2857,7 @@ function renderCart(account, moduleView) {
         saveCustomerCart(account.phone, cart);
         updateCartCount(account.phone);
         lineTotal.textContent = currency.format(item.price * nextQuantity);
-        if (clampedToMax) {
-          stockAdjustNotice.textContent = `Số lượng "${item.name}" vượt quá tồn kho hiện tại nên hệ thống đã tự động đưa về mức tối đa (${availableStock} ${item.unit}).`;
-          stockAdjustNotice.hidden = false;
-          feedback.hidden = true;
-        } else {
-          feedback.hidden = true;
-        }
+        feedback.hidden = true;
         updateCartSummary();
       };
       const updateStepperState = () => {
@@ -2856,7 +2930,7 @@ function renderCart(account, moduleView) {
     }
   });
   summary.append(checkout);
-  cartSection.append(feedback, stockAdjustNotice, listHeader, selectionControls, list, summary);
+  cartSection.append(feedback, listHeader, selectionControls, list, summary);
   moduleView.append(cartSection);
 }
 
@@ -4009,7 +4083,7 @@ function renderOrders(account, moduleView) {
     const reviewBanner = makeElement(
       "div",
       "order-placed-banner",
-      `Đã lưu đánh giá cho đơn hàng #${reviewedOrderId}. Bạn có thể chỉnh sửa lại đánh giá trong vòng 15 ngày.`
+      `Đã lưu đánh giá cho đơn hàng #${reviewedOrderId}.`
     );
     reviewBanner.setAttribute("role", "status");
     moduleView.append(reviewBanner);
@@ -4320,14 +4394,7 @@ function renderReviews(account, moduleView) {
   const form = document.createElement("form");
   form.id = "review-form";
   form.append(
-    makeElement("h2", "review-form-title", effectiveEditing ? `Sửa đánh giá · Đơn #${order.id}` : `Đánh giá đơn #${order.id}`),
-    makeElement(
-      "p",
-      "section-hint",
-      effectiveEditing
-        ? `Được phép chỉnh sửa đánh giá trong vòng 15 ngày kể từ ngày gửi (còn ${reviewEligibility.remainingDays} ngày).`
-        : `Được phép gửi đánh giá trong vòng 24 giờ sau khi nhận hàng (còn ${reviewEligibility.remainingHours} giờ). Sau khi gửi, bạn có thể sửa lại trong 15 ngày.`
-    )
+    makeElement("h2", "review-form-title", effectiveEditing ? `Sửa đánh giá · Đơn #${order.id}` : `Đánh giá đơn #${order.id}`)
   );
   const productList = makeElement("div", "review-product-list");
   (order.items || []).forEach((item) => {
