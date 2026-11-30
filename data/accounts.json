@@ -3,44 +3,60 @@
     "accountId": "demo-owner",
     "phone": "0901234561",
     "role": "owner",
-    "name": "Chủ cửa hàng Hoa Xinh",
+    "name": "Nguyễn Thị Minh Thư",
     "position": "Chủ cửa hàng",
-    "address": "Chưa cập nhật"
+    "address": "Đường 3/2, P. Xuân Khánh, Q. Ninh Kiều, TP. Cần Thơ"
   },
   {
     "accountId": "demo-customer",
     "phone": "0901234562",
     "role": "customer",
-    "name": "Khách hàng demo"
+    "name": "Lê Ngọc Minh Anh"
+  },
+  {
+    "accountId": "demo-customer-2",
+    "phone": "0901234567",
+    "role": "customer",
+    "name": "Trần Hoàng Nam"
   },
   {
     "accountId": "demo-sales",
     "phone": "0901234563",
     "role": "sales",
-    "name": "Nhân viên bán hàng",
+    "name": "Phạm Thanh Thảo",
     "employeeId": "NV003",
-    "gender": "Chưa cập nhật",
-    "position": "Nhân viên bán",
-    "address": "Chưa cập nhật"
+    "gender": "Nữ",
+    "position": "Nhân viên bán hàng",
+    "address": "P. An Hòa, Q. Ninh Kiều, TP. Cần Thơ"
   },
   {
     "accountId": "demo-support",
     "phone": "0901234564",
     "role": "support",
-    "name": "Nhân viên chăm sóc khách hàng",
+    "name": "Võ Hoàng Yến",
     "employeeId": "NV004",
-    "gender": "Chưa cập nhật",
+    "gender": "Nữ",
     "position": "Nhân viên CSKH",
-    "address": "Chưa cập nhật"
+    "address": "P. Xuân Khánh, Q. Ninh Kiều, TP. Cần Thơ"
   },
   {
     "accountId": "demo-warehouse",
     "phone": "0901234565",
     "role": "warehouse",
-    "name": "Nhân viên kho",
+    "name": "Đặng Quốc Huy",
     "employeeId": "NV005",
-    "gender": "Chưa cập nhật",
+    "gender": "Nam",
     "position": "Nhân viên kho",
-    "address": "Chưa cập nhật"
+    "address": "P. Hưng Lợi, Q. Ninh Kiều, TP. Cần Thơ"
+  },
+  {
+    "accountId": "demo-delivery",
+    "phone": "0901234566",
+    "role": "delivery",
+    "name": "Nguyễn Minh Khôi",
+    "employeeId": "NV006",
+    "gender": "Nam",
+    "position": "Nhân viên giao hàng",
+    "address": "Q. Ninh Kiều, TP. Cần Thơ"
   }
 ]

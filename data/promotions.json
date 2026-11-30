@@ -1,0 +1,72 @@
+[
+  {
+    "id": "promo-welcome-10",
+    "code": "HOAXINH10",
+    "name": "Ưu đãi khách hàng thân thiết 10%",
+    "discountType": "percent",
+    "discountValue": 10,
+    "maxDiscount": 30000,
+    "minOrderValue": 50000,
+    "applicableGroup": "all",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "status": "active",
+    "description": "Giảm 10% giá trị tiền hàng (tối đa 30.000 ₫) cho đơn hàng từ 50.000 ₫. Áp dụng cho tất cả sản phẩm hoa tươi và phụ kiện."
+  },
+  {
+    "id": "promo-save-25k",
+    "code": "GIAM25K",
+    "name": "Giảm ngay 25.000đ đơn từ 200k",
+    "discountType": "fixed",
+    "discountValue": 25000,
+    "maxDiscount": 25000,
+    "minOrderValue": 200000,
+    "applicableGroup": "all",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "status": "active",
+    "description": "Giảm trực tiếp 25.000 ₫ vào tổng tiền hàng cho đơn hàng có giá trị sản phẩm từ 200.000 ₫ trở lên."
+  },
+  {
+    "id": "promo-fresh-flower-15",
+    "code": "HOATUOI15",
+    "name": "Ưu đãi hoa tươi rạng rỡ 15%",
+    "discountType": "percent",
+    "discountValue": 15,
+    "maxDiscount": 60000,
+    "minOrderValue": 350000,
+    "applicableGroup": "hoa",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "status": "active",
+    "description": "Giảm 15% (tối đa 60.000 ₫) cho đơn hàng từ 350.000 ₫ có ít nhất 1 sản phẩm thuộc nhóm Hoa tươi."
+  },
+  {
+    "id": "promo-vip-80k",
+    "code": "VIP80K",
+    "name": "Đặc quyền đơn hàng lớn 500k",
+    "discountType": "fixed",
+    "discountValue": 80000,
+    "maxDiscount": 80000,
+    "minOrderValue": 500000,
+    "applicableGroup": "all",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "status": "active",
+    "description": "Giảm ngay 80.000 ₫ cho các đơn hàng đặt hoa và phụ kiện đạt từ 500.000 ₫ trở lên."
+  },
+  {
+    "id": "promo-spring-expired",
+    "code": "XUAN2026",
+    "name": "Khuyến mãi đầu xuân",
+    "discountType": "fixed",
+    "discountValue": 30000,
+    "maxDiscount": 30000,
+    "minOrderValue": 180000,
+    "applicableGroup": "all",
+    "startDate": "2026-01-01",
+    "endDate": "2026-03-31",
+    "status": "inactive",
+    "description": "Chương trình ưu đãi mùa xuân đã kết thúc thời gian áp dụng."
+  }
+]
