@@ -1573,6 +1573,15 @@ a { color: inherit; }
   border-radius: 8px;
   background: #fff;
   gap: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+}
+.address-card:hover,
+.address-card:focus-visible {
+  border-color: var(--rose-800);
+  background: #fff6f8;
+  box-shadow: 0 3px 10px rgba(122, 48, 72, 0.08);
+  outline: none;
 }
 .address-card.is-default {
   border-color: var(--rose-800);

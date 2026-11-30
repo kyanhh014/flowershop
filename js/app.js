@@ -1929,6 +1929,67 @@ function initializeProfile() {
       statsContainer.hidden = false;
     }
 
+    function openAddressOptionsModal(addresses, index, recipient) {
+      const backdrop = makeElement("div", "modal-backdrop");
+      const modal = makeElement("div", "modal-content");
+      let autoCloseTimer = null;
+      const closeModal = () => {
+        if (autoCloseTimer) window.clearTimeout(autoCloseTimer);
+        backdrop.remove();
+      };
+      const fullText = [recipient.name, recipient.phone, recipient.address].filter(Boolean).join(" · ");
+      modal.append(
+        makeElement("h3", "", "Tùy chọn địa chỉ"),
+        makeElement("p", "", fullText)
+      );
+      if (index === 0) {
+        modal.append(makeElement("span", "default-badge", "Địa chỉ mặc định"));
+      }
+      const btnGroup = makeElement("div", "modal-buttons");
+      const cancelBtn = makeElement("button", "button", "Hủy");
+      cancelBtn.type = "button";
+      cancelBtn.addEventListener("click", closeModal);
+
+      const deleteBtn = makeElement("button", "button button-outline-danger", "Xóa địa chỉ");
+      deleteBtn.type = "button";
+      deleteBtn.addEventListener("click", () => {
+        addresses.splice(index, 1);
+        localStorage.setItem(`${CUSTOMER_ADDRESSES_KEY_PREFIX}${account.phone}`, JSON.stringify(addresses));
+        renderAddressBook();
+        modal.replaceChildren();
+        const notice = makeElement("p", "modal-success-notice", "Đã xóa địa chỉ khỏi danh sách.");
+        notice.setAttribute("role", "status");
+        modal.append(makeElement("h3", "", "Xóa thành công"), notice);
+        autoCloseTimer = window.setTimeout(closeModal, 3000);
+      });
+
+      btnGroup.append(cancelBtn, deleteBtn);
+
+      if (index !== 0) {
+        const setDefaultBtn = makeElement("button", "button button-primary", "Đặt làm mặc định");
+        setDefaultBtn.type = "button";
+        setDefaultBtn.addEventListener("click", () => {
+          const [selected] = addresses.splice(index, 1);
+          addresses.unshift(selected);
+          localStorage.setItem(`${CUSTOMER_ADDRESSES_KEY_PREFIX}${account.phone}`, JSON.stringify(addresses));
+          renderAddressBook();
+          modal.replaceChildren();
+          const notice = makeElement("p", "modal-success-notice", "Đã đặt địa chỉ này làm địa chỉ mặc định.");
+          notice.setAttribute("role", "status");
+          modal.append(makeElement("h3", "", "Cập nhật thành công"), notice);
+          autoCloseTimer = window.setTimeout(closeModal, 3000);
+        });
+        btnGroup.append(setDefaultBtn);
+      }
+
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) closeModal();
+      });
+      modal.append(btnGroup);
+      backdrop.append(modal);
+      document.body.append(backdrop);
+    }
+
     function renderAddressBook() {
       if (!addressCard || !addressList) return;
       addressCard.hidden = false;
@@ -1942,6 +2003,9 @@ function initializeProfile() {
       addresses.forEach((addr, index) => {
         const recipient = normalizeSavedRecipient(addr, { name: account.name, phone: account.phone });
         const item = makeElement("div", `address-card${index === 0 ? " is-default" : ""}`);
+        item.tabIndex = 0;
+        item.setAttribute("role", "button");
+        item.setAttribute("aria-label", `Tùy chọn địa chỉ ${recipient.address}`);
         const info = makeElement("div", "address-card-info");
         info.append(
           makeElement(
@@ -1955,28 +2019,16 @@ function initializeProfile() {
         if (index === 0) {
           info.append(makeElement("span", "default-badge", "Địa chỉ mặc định"));
         }
-        const actions = makeElement("div", "address-card-actions");
-        if (index !== 0) {
-          const setDefaultBtn = makeElement("button", "btn-icon-text", "Đặt mặc định");
-          setDefaultBtn.type = "button";
-          setDefaultBtn.title = "Đặt làm địa chỉ ưu tiên khi mua hàng";
-          setDefaultBtn.addEventListener("click", () => {
-            const [selected] = addresses.splice(index, 1);
-            addresses.unshift(selected);
-            localStorage.setItem(`${CUSTOMER_ADDRESSES_KEY_PREFIX}${account.phone}`, JSON.stringify(addresses));
-            renderAddressBook();
-          });
-          actions.append(setDefaultBtn);
-        }
-        const deleteBtn = makeElement("button", "btn-icon-text btn-delete", "Xóa");
-        deleteBtn.type = "button";
-        deleteBtn.addEventListener("click", () => {
-          addresses.splice(index, 1);
-          localStorage.setItem(`${CUSTOMER_ADDRESSES_KEY_PREFIX}${account.phone}`, JSON.stringify(addresses));
-          renderAddressBook();
+        item.append(info);
+        item.addEventListener("click", () => {
+          openAddressOptionsModal(addresses, index, recipient);
         });
-        actions.append(deleteBtn);
-        item.append(info, actions);
+        item.addEventListener("keydown", (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            openAddressOptionsModal(addresses, index, recipient);
+          }
+        });
         addressList.append(item);
       });
       renderCustomerStats();
