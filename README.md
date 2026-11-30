@@ -59,7 +59,7 @@ Sau đó mở trình duyệt tại:
 Tất cả các tài khoản mặc định dùng chung mật khẩu: **`hoaxinh123`**
 
 | Vai trò | Số điện thoại | Họ và tên |
-| :--- | :--- | :--- | :--- |
+| :--- | :--- | :--- |
 | **Khách hàng 1 (Chính)** | `0901234562` | Lê Ngọc Minh Anh | 
 | **Khách hàng 2** | `0901234567` | Trần Hoàng Nam |
 | **Nhân viên giao hàng** | `0901234566` | Nguyễn Minh Khôi | 
