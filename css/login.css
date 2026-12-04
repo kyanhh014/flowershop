@@ -42,8 +42,13 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
 
 .field-message {
     margin: 0;
-    color: #9c2f46;
+    color: #c62828;
     font-size: .87rem;
+}
+
+.form-message,
+.login-help.is-error {
+    color: #c62828;
 }
 
 #login-form .field-message {
@@ -79,6 +84,21 @@ input[type="password"]::-webkit-credentials-auto-fill-button {
     color: #746b6d;
     font-size: .98rem;
     font-style: italic;
+}
+
+#login-form > label::after,
+#registration-form > label::after,
+#forgot-password-form label[for]::after {
+    content: " *";
+    color: #c62828;
+    font-weight: 700;
+}
+
+#login-form input[aria-invalid="true"],
+#registration-form input[aria-invalid="true"],
+#forgot-password-form input[aria-invalid="true"] {
+    border-color: #c62828;
+    background-color: #fff0f0;
 }
 
 #registration-form .field-message {

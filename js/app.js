@@ -1450,6 +1450,18 @@ function accountPassword(account) {
   return overrides[account.accountId] || DEMO_PASSWORD;
 }
 
+function setFormFieldError(input, errorNode, message = "") {
+  if (!input || !errorNode) return;
+  const hasError = Boolean(message);
+  errorNode.textContent = message;
+  errorNode.hidden = !hasError;
+  if (hasError) {
+    input.setAttribute("aria-invalid", "true");
+  } else {
+    input.removeAttribute("aria-invalid");
+  }
+}
+
 function initializeLogin() {
   const phoneInput = document.querySelector("#phone");
   const passwordInput = document.querySelector("#password");
@@ -1471,29 +1483,26 @@ function initializeLogin() {
   loginForm.addEventListener("submit", (event) => {
     event.preventDefault();
     const phone = phoneInput.value.replace(/[\s()-]/g, "").trim();
-    phoneError.hidden = true;
-    passwordError.hidden = true;
+    setFormFieldError(phoneInput, phoneError);
+    setFormFieldError(passwordInput, passwordError);
     errorMessage.hidden = true;
     if (!phone) {
-      phoneError.textContent = "Vui lòng nhập số điện thoại.";
-      phoneError.hidden = false;
+      setFormFieldError(phoneInput, phoneError, "Vui lòng nhập số điện thoại.");
     }
     if (!passwordInput.value) {
-      passwordError.textContent = "Vui lòng nhập mật khẩu.";
-      passwordError.hidden = false;
+      setFormFieldError(passwordInput, passwordError, "Vui lòng nhập mật khẩu.");
     }
-    if (phone && !/^0\d{9}$/.test(phone)) {
-      phoneError.textContent = "Số điện thoại không hợp lệ.";
-      phoneError.hidden = false;
-    }
-    if (!phone || !passwordInput.value || (phone && !/^0\d{9}$/.test(phone))) {
+    if (!phone || !passwordInput.value) {
       return;
     }
-    const account = accounts.find((entry) => entry.phone === phone);
+    const phoneIsValid = /^0\d{9}$/.test(phone);
+    const account = phoneIsValid ? accounts.find((entry) => entry.phone === phone) : null;
 
     if (!account || passwordInput.value !== accountPassword(account)) {
       errorMessage.textContent = "Số điện thoại hoặc mật khẩu chưa đúng. Vui lòng thử lại.";
       errorMessage.hidden = false;
+      phoneInput.setAttribute("aria-invalid", "true");
+      passwordInput.setAttribute("aria-invalid", "true");
       return;
     }
 
@@ -1505,6 +1514,23 @@ function initializeLogin() {
     sessionStorage.setItem(SESSION_KEY, account.phone);
     const destination = account.role === "customer" ? "home.html" : roleHome(roles[account.role]);
     location.assign(new URL(destination, document.baseURI));
+  });
+
+  [
+    [phoneInput, phoneError],
+    [passwordInput, passwordError]
+  ].forEach(([input, fieldError]) => {
+    const clearError = () => {
+      const hadFormError = !errorMessage.hidden;
+      setFormFieldError(input, fieldError);
+      errorMessage.hidden = true;
+      if (hadFormError) {
+        phoneInput.removeAttribute("aria-invalid");
+        passwordInput.removeAttribute("aria-invalid");
+      }
+    };
+    input.addEventListener("focus", clearError);
+    input.addEventListener("input", clearError);
   });
 
   document.querySelector("#toggle-password").addEventListener("click", (event) => {
@@ -1554,6 +1580,12 @@ function initializeLogin() {
     forgotOtpCountdown.hidden = true;
   };
 
+  const showForgotMessage = (message, isError = false) => {
+    forgotMessage.textContent = message;
+    forgotMessage.hidden = false;
+    forgotMessage.classList.toggle("is-error", isError);
+  };
+
   const startOtpCountdown = () => {
     clearInterval(otpCountdownTimer);
     const updateCountdown = () => {
@@ -1573,11 +1605,16 @@ function initializeLogin() {
     loginForm.hidden = true;
     forgotForm.hidden = false;
     document.querySelector("#signup-prompt").hidden = true;
+    setFormFieldError(phoneInput, phoneError);
+    setFormFieldError(passwordInput, passwordError);
+    errorMessage.hidden = true;
     helpMessage.hidden = true;
-    forgotPhoneError.hidden = true;
-    forgotOtpError.hidden = true;
-    forgotNewPasswordError.hidden = true;
-    forgotConfirmPasswordError.hidden = true;
+    setFormFieldError(forgotPhoneInput, forgotPhoneError);
+    setFormFieldError(forgotOtpInput, forgotOtpError);
+    setFormFieldError(forgotNewPassword, forgotNewPasswordError);
+    setFormFieldError(forgotConfirmPassword, forgotConfirmPasswordError);
+    forgotMessage.hidden = true;
+    forgotMessage.classList.remove("is-error");
     forgotRegisterLink.hidden = true;
     forgotPhoneInput.focus();
   });
@@ -1587,20 +1624,19 @@ function initializeLogin() {
     clearTimeout(otpExpiryTimer);
     otpExpiryTimer = null;
     stopOtpCountdown();
-    forgotPhoneError.hidden = true;
-    forgotOtpError.hidden = true;
-    forgotNewPasswordError.hidden = true;
-    forgotConfirmPasswordError.hidden = true;
+    setFormFieldError(forgotPhoneInput, forgotPhoneError);
+    setFormFieldError(forgotOtpInput, forgotOtpError);
+    setFormFieldError(forgotNewPassword, forgotNewPasswordError);
+    setFormFieldError(forgotConfirmPassword, forgotConfirmPasswordError);
     forgotMessage.hidden = true;
+    forgotMessage.classList.remove("is-error");
     forgotRegisterLink.hidden = true;
     if (!phone) {
-      forgotPhoneError.textContent = "Vui lòng nhập số điện thoại.";
-      forgotPhoneError.hidden = false;
+      setFormFieldError(forgotPhoneInput, forgotPhoneError, "Vui lòng nhập số điện thoại.");
       return;
     }
     if (!/^0\d{9}$/.test(phone)) {
-      forgotPhoneError.textContent = "Số điện thoại không hợp lệ.";
-      forgotPhoneError.hidden = false;
+      setFormFieldError(forgotPhoneInput, forgotPhoneError, "Số điện thoại không hợp lệ.");
       return;
     }
     resetAccount = accounts.find((account) => account.phone === phone);
@@ -1612,8 +1648,8 @@ function initializeLogin() {
       forgotNewPasswordFields.hidden = true;
       forgotNewPassword.disabled = true;
       forgotConfirmPassword.disabled = true;
-      forgotMessage.textContent = "Số điện thoại này chưa được đăng ký tài khoản. Vui lòng đăng ký tài khoản.";
-      forgotMessage.hidden = false;
+      forgotPhoneInput.setAttribute("aria-invalid", "true");
+      showForgotMessage("Số điện thoại này chưa được đăng ký tài khoản. Vui lòng đăng ký tài khoản.", true);
       forgotRegisterLink.hidden = false;
       return;
     }
@@ -1621,8 +1657,8 @@ function initializeLogin() {
     resetOtpExpiresAt = Date.now() + 30000;
     otpExpiryTimer = setTimeout(() => {
       if (!otpVerified && Date.now() >= resetOtpExpiresAt) {
-        forgotMessage.textContent = "Mã OTP đã hết hạn. Vui lòng gửi lại mã.";
-        forgotMessage.hidden = false;
+        forgotOtpInput.setAttribute("aria-invalid", "true");
+        showForgotMessage("Mã OTP đã hết hạn. Vui lòng gửi lại mã.", true);
       }
     }, 30000);
     otpVerified = false;
@@ -1632,28 +1668,25 @@ function initializeLogin() {
     forgotNewPasswordFields.hidden = true;
     forgotNewPassword.disabled = true;
     forgotConfirmPassword.disabled = true;
-    forgotMessage.textContent = `Mã OTP demo của bạn là ${resetOtp}.`;
-    forgotMessage.hidden = false;
+    showForgotMessage(`Mã OTP demo của bạn là ${resetOtp}.`);
     forgotOtpInput.focus();
   };
 
   document.querySelector("#forgot-send-otp").addEventListener("click", sendOtp);
   document.querySelector("#forgot-verify-otp").addEventListener("click", () => {
-    forgotOtpError.hidden = true;
+    setFormFieldError(forgotOtpInput, forgotOtpError);
     forgotMessage.hidden = true;
+    forgotMessage.classList.remove("is-error");
     if (!forgotOtpInput.value.trim()) {
-      forgotOtpError.textContent = "Vui lòng nhập mã OTP.";
-      forgotOtpError.hidden = false;
+      setFormFieldError(forgotOtpInput, forgotOtpError, "Vui lòng nhập mã OTP.");
       return;
     }
     if (!resetOtpExpiresAt || Date.now() > resetOtpExpiresAt) {
-      forgotOtpError.textContent = "Mã OTP đã hết hạn. Vui lòng gửi lại mã.";
-      forgotOtpError.hidden = false;
+      setFormFieldError(forgotOtpInput, forgotOtpError, "Mã OTP đã hết hạn. Vui lòng gửi lại mã.");
       return;
     }
     if (forgotOtpInput.value.trim() !== resetOtp) {
-      forgotOtpError.textContent = "Mã OTP không chính xác. Vui lòng thử lại.";
-      forgotOtpError.hidden = false;
+      setFormFieldError(forgotOtpInput, forgotOtpError, "Mã OTP không chính xác. Vui lòng thử lại.");
       return;
     }
     otpVerified = true;
@@ -1667,27 +1700,24 @@ function initializeLogin() {
   forgotForm.addEventListener("submit", (event) => {
     event.preventDefault();
     if (!otpVerified || !resetAccount) return;
-    forgotNewPasswordError.hidden = true;
-    forgotConfirmPasswordError.hidden = true;
+    setFormFieldError(forgotNewPassword, forgotNewPasswordError);
+    setFormFieldError(forgotConfirmPassword, forgotConfirmPasswordError);
     forgotMessage.hidden = true;
+    forgotMessage.classList.remove("is-error");
     if (!forgotNewPassword.value) {
-      forgotNewPasswordError.textContent = "Vui lòng nhập mật khẩu mới.";
-      forgotNewPasswordError.hidden = false;
+      setFormFieldError(forgotNewPassword, forgotNewPasswordError, "Vui lòng nhập mật khẩu mới.");
       return;
     }
     if (forgotNewPassword.value.length < 8 || !/[A-Za-z]/.test(forgotNewPassword.value) || !/\d/.test(forgotNewPassword.value)) {
-      forgotNewPasswordError.textContent = "Mật khẩu phải có ít nhất 8 ký tự, bao gồm cả chữ cái và chữ số.";
-      forgotNewPasswordError.hidden = false;
+      setFormFieldError(forgotNewPassword, forgotNewPasswordError, "Mật khẩu phải có ít nhất 8 ký tự, bao gồm cả chữ cái và chữ số.");
       return;
     }
     if (!forgotConfirmPassword.value) {
-      forgotConfirmPasswordError.textContent = "Vui lòng nhập lại mật khẩu.";
-      forgotConfirmPasswordError.hidden = false;
+      setFormFieldError(forgotConfirmPassword, forgotConfirmPasswordError, "Vui lòng nhập lại mật khẩu.");
       return;
     }
     if (forgotNewPassword.value !== forgotConfirmPassword.value) {
-      forgotConfirmPasswordError.textContent = "Mật khẩu xác nhận không khớp.";
-      forgotConfirmPasswordError.hidden = false;
+      setFormFieldError(forgotConfirmPassword, forgotConfirmPasswordError, "Mật khẩu xác nhận không khớp.");
       return;
     }
     const overrides = JSON.parse(localStorage.getItem(PASSWORD_OVERRIDES_KEY) || "{}");
@@ -1703,10 +1733,11 @@ function initializeLogin() {
     forgotNewPasswordFields.hidden = true;
     forgotNewPassword.disabled = true;
     forgotConfirmPassword.disabled = true;
-    forgotPhoneError.hidden = true;
-    forgotOtpError.hidden = true;
-    forgotNewPasswordError.hidden = true;
-    forgotConfirmPasswordError.hidden = true;
+    setFormFieldError(forgotPhoneInput, forgotPhoneError);
+    setFormFieldError(forgotOtpInput, forgotOtpError);
+    setFormFieldError(forgotNewPassword, forgotNewPasswordError);
+    setFormFieldError(forgotConfirmPassword, forgotConfirmPasswordError);
+    forgotMessage.classList.remove("is-error");
     resetAccount = null;
     resetOtp = null;
     resetOtpExpiresAt = null;
@@ -1716,20 +1747,43 @@ function initializeLogin() {
     otpVerified = false;
   });
 
+  [
+    [forgotPhoneInput, forgotPhoneError],
+    [forgotOtpInput, forgotOtpError],
+    [forgotNewPassword, forgotNewPasswordError],
+    [forgotConfirmPassword, forgotConfirmPasswordError]
+  ].forEach(([input, fieldError]) => {
+    const clearError = () => {
+      setFormFieldError(input, fieldError);
+      if (input === forgotPhoneInput && forgotMessage.classList.contains("is-error")) {
+        forgotMessage.hidden = true;
+        forgotMessage.classList.remove("is-error");
+        forgotRegisterLink.hidden = true;
+      }
+      if (input === forgotOtpInput && forgotMessage.classList.contains("is-error")) {
+        forgotMessage.hidden = true;
+        forgotMessage.classList.remove("is-error");
+      }
+    };
+    input.addEventListener("focus", clearError);
+    input.addEventListener("input", clearError);
+  });
+
   document.querySelector("#forgot-password-cancel").addEventListener("click", () => {
     forgotForm.hidden = true;
     loginForm.hidden = false;
     document.querySelector("#signup-prompt").hidden = false;
     forgotMessage.hidden = true;
+    forgotMessage.classList.remove("is-error");
     forgotForm.reset();
     forgotOtpFields.hidden = true;
     forgotNewPasswordFields.hidden = true;
     forgotNewPassword.disabled = true;
     forgotConfirmPassword.disabled = true;
-    forgotPhoneError.hidden = true;
-    forgotOtpError.hidden = true;
-    forgotNewPasswordError.hidden = true;
-    forgotConfirmPasswordError.hidden = true;
+    setFormFieldError(forgotPhoneInput, forgotPhoneError);
+    setFormFieldError(forgotOtpInput, forgotOtpError);
+    setFormFieldError(forgotNewPassword, forgotNewPasswordError);
+    setFormFieldError(forgotConfirmPassword, forgotConfirmPasswordError);
     forgotRegisterLink.hidden = true;
     resetAccount = null;
     resetOtp = null;
@@ -1748,6 +1802,7 @@ function initializeLogin() {
 }
 
 function initializeRegistration() {
+  const registrationMessage = document.querySelector("#registration-message");
   document.querySelectorAll("[data-password-toggle]").forEach((button) => {
     const targetInput = document.querySelector(`#${button.dataset.passwordToggle}`);
     button.addEventListener("click", () => {
@@ -1766,41 +1821,39 @@ function initializeRegistration() {
     const phone = String(formData.get("phone")).replace(/[\s()-]/g, "");
     const password = String(formData.get("password"));
     const confirmPassword = String(formData.get("confirmPassword"));
-    const message = document.querySelector("#registration-message");
+    const message = registrationMessage;
     const nameError = document.querySelector("#register-name-error");
     const phoneError = document.querySelector("#register-phone-error");
     const passwordError = document.querySelector("#register-password-error");
     const confirmPasswordError = document.querySelector("#register-confirm-password-error");
+    const nameInput = document.querySelector("#register-name");
+    const phoneInput = document.querySelector("#register-phone");
+    const passwordInput = document.querySelector("#register-password");
+    const confirmPasswordInput = document.querySelector("#register-confirm-password");
 
-    nameError.hidden = true;
-    phoneError.hidden = true;
-    passwordError.hidden = true;
-    confirmPasswordError.hidden = true;
+    setFormFieldError(nameInput, nameError);
+    setFormFieldError(phoneInput, phoneError);
+    setFormFieldError(passwordInput, passwordError);
+    setFormFieldError(confirmPasswordInput, confirmPasswordError);
     message.hidden = true;
+    message.classList.remove("is-error");
     if (name.length < 2) {
-      nameError.textContent = "Vui lòng nhập họ tên.";
-      nameError.hidden = false;
+      setFormFieldError(nameInput, nameError, "Vui lòng nhập họ tên.");
     }
     if (!phone) {
-      phoneError.textContent = "Vui lòng nhập số điện thoại.";
-      phoneError.hidden = false;
+      setFormFieldError(phoneInput, phoneError, "Vui lòng nhập số điện thoại.");
     } else if (!/^0\d{9}$/.test(phone)) {
-      phoneError.textContent = "Số điện thoại không hợp lệ.";
-      phoneError.hidden = false;
+      setFormFieldError(phoneInput, phoneError, "Số điện thoại không hợp lệ.");
     }
     if (!password) {
-      passwordError.textContent = "Vui lòng nhập mật khẩu mới.";
-      passwordError.hidden = false;
+      setFormFieldError(passwordInput, passwordError, "Vui lòng nhập mật khẩu mới.");
     } else if (password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password)) {
-      passwordError.textContent = "Mật khẩu phải có ít nhất 8 ký tự, bao gồm cả chữ cái và chữ số.";
-      passwordError.hidden = false;
+      setFormFieldError(passwordInput, passwordError, "Mật khẩu phải có ít nhất 8 ký tự, bao gồm cả chữ cái và chữ số.");
     }
     if (!confirmPassword) {
-      confirmPasswordError.textContent = "Vui lòng nhập lại mật khẩu.";
-      confirmPasswordError.hidden = false;
+      setFormFieldError(confirmPasswordInput, confirmPasswordError, "Vui lòng nhập lại mật khẩu.");
     } else if (password !== confirmPassword) {
-      confirmPasswordError.textContent = "Mật khẩu xác nhận không khớp.";
-      confirmPasswordError.hidden = false;
+      setFormFieldError(confirmPasswordInput, confirmPasswordError, "Mật khẩu xác nhận không khớp.");
     }
     if (name.length < 2 || !/^0\d{9}$/.test(phone) || !password || password.length < 8 || !/[A-Za-z]/.test(password) || !/\d/.test(password) || !confirmPassword || password !== confirmPassword) {
       return;
@@ -1808,6 +1861,8 @@ function initializeRegistration() {
     if (accounts.some((account) => account.phone === phone)) {
       message.textContent = "Số điện thoại này đã được đăng ký.";
       message.hidden = false;
+      message.classList.add("is-error");
+      phoneInput.setAttribute("aria-invalid", "true");
       return;
     }
 
@@ -1820,6 +1875,25 @@ function initializeRegistration() {
     localStorage.setItem(PASSWORD_OVERRIDES_KEY, JSON.stringify(overrides));
     sessionStorage.setItem(SESSION_KEY, phone);
     location.assign(new URL("home.html", document.baseURI));
+  });
+
+  [
+    ["#register-name", "#register-name-error"],
+    ["#register-phone", "#register-phone-error"],
+    ["#register-password", "#register-password-error"],
+    ["#register-confirm-password", "#register-confirm-password-error"]
+  ].forEach(([inputSelector, errorSelector]) => {
+    const input = document.querySelector(inputSelector);
+    const fieldError = document.querySelector(errorSelector);
+    const clearError = () => {
+      setFormFieldError(input, fieldError);
+      if (inputSelector === "#register-phone" && registrationMessage.classList.contains("is-error")) {
+        registrationMessage.hidden = true;
+        registrationMessage.classList.remove("is-error");
+      }
+    };
+    input.addEventListener("focus", clearError);
+    input.addEventListener("input", clearError);
   });
 }
 
