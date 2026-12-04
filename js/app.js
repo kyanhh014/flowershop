@@ -2323,10 +2323,10 @@ function renderCheckout(account, moduleView) {
               <div id="checkout-saved-recipient-list" class="checkout-recipient-list" role="listbox" aria-label="Người nhận đã lưu" hidden></div>
             </div>
           </div>
-          <label>Tên người nhận<input name="name" autocomplete="name" placeholder="Tên người nhận"></label>
-          <label>Số điện thoại<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Số điện thoại"></label>
+          <label><span>Tên người nhận<span class="checkout-required-marker" aria-hidden="true">*</span></span><input name="name" autocomplete="name" placeholder="Tên người nhận"></label>
+          <label><span>Số điện thoại<span class="checkout-required-marker" aria-hidden="true">*</span></span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Số điện thoại"></label>
           <div class="checkout-address-fields" id="checkout-address-fields">
-            <label class="checkout-new-address-label" for="checkout-address">Địa chỉ</label>
+            <label class="checkout-new-address-label" for="checkout-address"><span>Địa chỉ<span class="checkout-required-marker" aria-hidden="true">*</span></span></label>
             <textarea id="checkout-address" name="address" autocomplete="street-address" rows="3" placeholder="Số nhà, đường, phường..." aria-autocomplete="list" aria-controls="checkout-address-suggestions" aria-expanded="false"></textarea>
             <div id="checkout-address-suggestions" class="checkout-address-suggestions" role="listbox" aria-label="Gợi ý địa chỉ" hidden></div>
             <label class="checkout-save-address"><input type="checkbox" name="saveAddress">Lưu thông tin này cho lần mua sau</label>
@@ -2350,7 +2350,7 @@ function renderCheckout(account, moduleView) {
               <span class="delivery-option-fee">40.000 ₫</span>
             </label>
           </div>
-          <label id="checkout-delivery-time-field">Khung giờ nhận hàng
+          <label id="checkout-delivery-time-field"><span>Khung giờ nhận hàng<span class="checkout-required-marker" aria-hidden="true">*</span></span>
             <select name="deliveryTime">
               <option value="">Chọn khung giờ</option>
               <option value="08:00 - 12:00">08:00 - 12:00</option>
@@ -2634,8 +2634,7 @@ function renderCheckout(account, moduleView) {
       addressFields.hidden = fulfillment !== "delivery";
       deliveryTypeOptions.hidden = fulfillment !== "delivery";
       addressInput.required = false;
-      form.querySelector("#checkout-delivery-time-field").hidden =
-        fulfillment !== "delivery";
+      form.querySelector("#checkout-delivery-time-field").hidden = false;
       form.elements.namedItem("deliveryTime").required = false;
       updateSummary();
     });
@@ -2818,17 +2817,13 @@ function renderCheckout(account, moduleView) {
       setFieldError(fieldNames.address, "");
     }
 
-    if (fulfillment === "delivery") {
-      const timeValue = String(fieldNames.deliveryTime?.value ?? "").trim();
-      if (!timeValue) {
-        hasError = true;
-        setFieldError(
-          fieldNames.deliveryTime,
-          "Vui lòng chọn khung giờ nhận hàng",
-        );
-      } else {
-        setFieldError(fieldNames.deliveryTime, "");
-      }
+    const timeValue = String(fieldNames.deliveryTime?.value ?? "").trim();
+    if (!timeValue) {
+      hasError = true;
+      setFieldError(
+        fieldNames.deliveryTime,
+        "Vui lòng chọn khung giờ nhận hàng",
+      );
     } else {
       setFieldError(fieldNames.deliveryTime, "");
     }
@@ -2907,8 +2902,7 @@ function renderCheckout(account, moduleView) {
       fulfillment,
       deliveryType: fulfillment === "delivery" ? deliveryType : "pickup",
       address: fulfillment === "delivery" ? address : "",
-      deliveryTime:
-        fulfillment === "delivery" ? String(data.get("deliveryTime")) : "",
+      deliveryTime: String(data.get("deliveryTime")),
       payment: String(data.get("payment")),
       note: String(data.get("note")).trim(),
       items: checkoutItems.map((item) => ({ ...item })),

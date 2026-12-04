@@ -1398,6 +1398,12 @@ a:focus-visible {
   gap: 8px;
 }
 
+#checkout-form .checkout-required-marker {
+  margin-left: 3px;
+  color: #c92e2e;
+  font-weight: 700;
+}
+
 #checkout-form .checkout-recipient-picker {
   position: relative;
 }
