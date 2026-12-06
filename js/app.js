@@ -449,7 +449,8 @@ function createStarPicker(name, selectedRating = 0) {
 function resolveOrderPaymentStatus(order) {
   if (order.paymentStatus) return order.paymentStatus;
   if (["Hoàn thành", "Đã giao"].includes(order.status)) return "Đã thanh toán";
-  if (String(order.payment || "").toLowerCase().includes("momo") || order.paymentMethod === "MOMO") {
+  const payText = String(order.payment || "").toLowerCase();
+  if (payText.includes("momo") || payText.includes("trực tuyến") || order.paymentMethod === "MOMO") {
     return order.status === "Đã hủy" ? "Chờ hoàn tiền MoMo" : "Đã thanh toán";
   }
   return "Chưa thanh toán";
@@ -2453,17 +2454,48 @@ function renderFlowerProducts(account) {
   drawProducts();
 }
 
+function showActionNoticeModal({ title, message, variant = "success", durationMs = 3000 }) {
+  document.querySelectorAll(".modal-backdrop--notice").forEach((el) => el.remove());
+  const backdrop = makeElement("div", "modal-backdrop modal-backdrop--notice");
+  const modal = makeElement("div", "modal-content");
+  const noticeClass = variant === "error" ? "modal-error-notice" : "modal-success-notice";
+  const notice = makeElement("p", noticeClass, message);
+  notice.setAttribute("role", variant === "error" ? "alert" : "status");
+  modal.append(
+    makeElement("h3", "", title),
+    notice
+  );
+  let autoCloseTimer = null;
+  const closeModal = () => {
+    if (autoCloseTimer) window.clearTimeout(autoCloseTimer);
+    backdrop.remove();
+  };
+  backdrop.addEventListener("click", (event) => {
+    if (event.target === backdrop) closeModal();
+  });
+  backdrop.append(modal);
+  document.body.append(backdrop);
+  autoCloseTimer = window.setTimeout(closeModal, durationMs);
+}
+
 function addFlowerToCart(account, flower, quantity, message) {
+  if (message) message.hidden = true;
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > flower.stock) {
-    message.textContent = `Số lượng ${flower.name} phải từ 1 đến ${flower.stock} ${flower.unit}.`;
-    message.hidden = false;
+    showActionNoticeModal({
+      title: "Số lượng không hợp lệ",
+      message: `Số lượng "${flower.name}" phải từ 1 đến ${flower.stock} ${flower.unit}.`,
+      variant: "error"
+    });
     return false;
   }
   const cart = getCustomerCart(account.phone);
   const item = cart.find((entry) => entry.id === flower.id);
   if (item && item.quantity + quantity > flower.stock) {
-    message.textContent = `Giỏ hàng đã có ${item.quantity} ${flower.unit}; số lượng tồn của ${flower.name} là ${flower.stock}.`;
-    message.hidden = false;
+    showActionNoticeModal({
+      title: "Không thể thêm vào giỏ hàng",
+      message: `Giỏ hàng đã có ${item.quantity} ${flower.unit} "${flower.name}"; số lượng tồn hiện tại là ${flower.stock} ${flower.unit}.`,
+      variant: "error"
+    });
     return false;
   }
   if (item) {
@@ -2473,8 +2505,11 @@ function addFlowerToCart(account, flower, quantity, message) {
   }
   saveCustomerCart(account.phone, cart);
   updateCartCount(account.phone);
-  message.textContent = `✓ Đã thêm ${quantity} ${flower.unit} ${flower.name} vào giỏ hàng.`;
-  message.hidden = false;
+  showActionNoticeModal({
+    title: "Thêm vào giỏ hàng thành công",
+    message: `Đã thêm ${quantity} ${flower.unit} "${flower.name}" vào giỏ hàng.`,
+    variant: "success"
+  });
   return true;
 }
 
@@ -2589,8 +2624,12 @@ function renderProductDetail(account) {
     buyButton.addEventListener("click", () => {
       const amount = Number(quantity.value);
       if (!Number.isInteger(amount) || amount < 1 || amount > product.stock) {
-        formMessage.textContent = `Số lượng ${product.name} phải từ 1 đến ${product.stock} ${product.unit}.`;
-        formMessage.hidden = false;
+        formMessage.hidden = true;
+        showActionNoticeModal({
+          title: "Số lượng không hợp lệ",
+          message: `Số lượng "${product.name}" phải từ 1 đến ${product.stock} ${product.unit}.`,
+          variant: "error"
+        });
         return;
       }
       const checkout = new URL("pages/customer/customer-place-order.html", document.baseURI);
@@ -2926,19 +2965,25 @@ function renderCart(account, moduleView) {
       quantity.disabled = true;
       increment.disabled = true;
     } else {
-      const syncQuantity = () => {
-        let nextQuantity = Number(quantity.value);
-        if (!Number.isFinite(nextQuantity)) return;
+      const syncQuantity = ({ commitEmpty = false } = {}) => {
+        const rawValue = quantity.value.trim();
+        if (rawValue === "" && !commitEmpty) return;
+        let nextQuantity = rawValue === "" ? NaN : Number(rawValue);
         let clampedToMax = false;
-        if (nextQuantity > availableStock) {
+        if (Number.isFinite(nextQuantity) && nextQuantity > availableStock) {
           nextQuantity = availableStock;
           quantity.value = String(availableStock);
           clampedToMax = true;
         }
         if (!Number.isInteger(nextQuantity) || nextQuantity < 1) {
-          feedback.textContent = `Số lượng ${item.name} tối thiểu là 1 ${item.unit}.`;
-          feedback.hidden = false;
-          return;
+          nextQuantity = 1;
+          quantity.value = "1";
+          feedback.hidden = true;
+          showActionNoticeModal({
+            title: "Số lượng không hợp lệ",
+            message: `Số lượng "${item.name}" tối thiểu là 1 ${item.unit}.`,
+            variant: "error"
+          });
         }
         delete item.autoAdjustedFrom;
         if (clampedToMax) {
@@ -2951,6 +2996,11 @@ function renderCart(account, moduleView) {
             details.append(rowAdjustNote);
           }
           rowAdjustNote.textContent = `Số lượng vượt tồn kho hiện tại nên đã được tự động đưa về mức tối đa ${availableStock} ${item.unit}.`;
+          showActionNoticeModal({
+            title: "Đã điều chỉnh số lượng",
+            message: `Số lượng "${item.name}" vượt tồn kho hiện tại nên đã được đưa về mức tối đa ${availableStock} ${item.unit}.`,
+            variant: "error"
+          });
         } else if (rowAdjustNote) {
           rowAdjustNote.remove();
           rowAdjustNote = null;
@@ -2972,15 +3022,19 @@ function renderCart(account, moduleView) {
       decrement.addEventListener("click", () => {
         quantity.value = String(Math.max(1, Number(quantity.value) - 1));
         updateStepperState();
-        syncQuantity();
+        syncQuantity({ commitEmpty: true });
       });
       increment.addEventListener("click", () => {
         quantity.value = String(Math.min(availableStock, Number(quantity.value) + 1));
         updateStepperState();
-        syncQuantity();
+        syncQuantity({ commitEmpty: true });
       });
       quantity.addEventListener("input", () => {
         syncQuantity();
+        updateStepperState();
+      });
+      quantity.addEventListener("change", () => {
+        syncQuantity({ commitEmpty: true });
         updateStepperState();
       });
       updateStepperState();
@@ -3019,18 +3073,34 @@ function renderCart(account, moduleView) {
     const { discontinuedItems, overStockItems } = getCartValidationIssues();
     if (discontinuedItems.length || overStockItems.length) {
       event.preventDefault();
-      const reasons = [];
-      if (discontinuedItems.length) {
-        reasons.push(`${discontinuedItems.map((i) => `"${i.name}"`).join(", ")} đã ngừng kinh doanh`);
+      feedback.hidden = true;
+      let noticeMessage = "";
+      if (discontinuedItems.length && !overStockItems.length) {
+        const names = discontinuedItems.map((i) => `"${i.name}"`).join(", ");
+        noticeMessage = `Vui lòng xóa sản phẩm đã ngừng kinh doanh (${names}) khỏi giỏ hàng trước khi đặt hàng.`;
+      } else if (!discontinuedItems.length && overStockItems.length) {
+        const outOfStockOnly = overStockItems.every(({ stock }) => stock <= 0);
+        if (outOfStockOnly) {
+          const names = overStockItems.map(({ entry }) => `"${entry.name}"`).join(", ");
+          noticeMessage = `Vui lòng xóa sản phẩm tạm hết hàng (${names}) khỏi giỏ hàng trước khi đặt hàng.`;
+        } else {
+          const detailsText = overStockItems
+            .map(({ entry, stock }) => `"${entry.name}" (còn ${stock} ${entry.unit})`)
+            .join(", ");
+          noticeMessage = `Số lượng ${detailsText} vượt tồn kho hiện tại. Vui lòng điều chỉnh hoặc xóa khỏi giỏ hàng trước khi đặt hàng.`;
+        }
+      } else {
+        const discNames = discontinuedItems.map((i) => `"${i.name}"`).join(", ");
+        const stockNames = overStockItems
+          .map(({ entry, stock }) => (stock <= 0 ? `"${entry.name}" (tạm hết hàng)` : `"${entry.name}" (còn ${stock} ${entry.unit})`))
+          .join(", ");
+        noticeMessage = `Vui lòng xóa sản phẩm đã ngừng kinh doanh (${discNames}) và kiểm tra lại ${stockNames} trong giỏ hàng trước khi đặt hàng.`;
       }
-      if (overStockItems.length) {
-        reasons.push(
-          `${overStockItems.map(({ entry, stock }) => `"${entry.name}" (còn ${stock} ${entry.unit})`).join(", ")} vượt số lượng tồn kho hiện tại`
-        );
-      }
-      feedback.textContent = `Chưa thể chuyển sang Đặt hàng: ${reasons.join("; ")}. Vui lòng xóa hoặc điều chỉnh lại số lượng trong giỏ hàng.`;
-      feedback.hidden = false;
-      feedback.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      showActionNoticeModal({
+        title: "Chưa thể đặt hàng",
+        message: noticeMessage,
+        variant: "error"
+      });
     }
   });
   summary.append(checkout);
@@ -3086,36 +3156,7 @@ function renderCheckout(account, moduleView) {
 
   const subtotal = checkoutItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
   let fulfillment = "delivery";
-  let deliveryType = "standard";
-
-  // Tự động tính toán danh sách khuyến mãi đủ điều kiện từ bảng khuyến mãi
-  const evaluatedPromotions = promotions.map((promo) => ({
-    promo,
-    ...evaluatePromotionForOrder(promo, checkoutItems, subtotal)
-  }));
-  const eligiblePromotions = evaluatedPromotions
-    .filter((entry) => entry.eligible)
-    .sort((a, b) => b.discountAmount - a.discountAmount);
-  let selectedPromotionId = "";
-
-  // Trạng thái tính khoảng cách (km) & phí ship theo địa chỉ (Photon Geocoding + OSRM Routing)
-  const shippingQuote = {
-    calculated: false,
-    loading: false,
-    outOfRange: false,
-    isFreeShip: false,
-    distanceKm: 0,
-    durationMinutes: 0,
-    baseFee: 0,
-    fee: 0,
-    tierLabel: "",
-    routeSource: "",
-    coords: null,
-    addressSnapshot: ""
-  };
-  let shippingQuoteTimer = null;
-  let shippingQuoteController = null;
-  let pendingSelectedCoords = null;
+  let deliveryType = "standard"; // standard | express | pickup
 
   const form = document.createElement("form");
   form.id = "checkout-form";
@@ -3140,17 +3181,13 @@ function renderCheckout(account, moduleView) {
               <div id="checkout-saved-recipient-list" class="checkout-recipient-list" role="listbox" aria-label="Người nhận đã lưu" hidden></div>
             </div>
           </div>
-          <label>Tên người nhận<input name="name" autocomplete="name" placeholder="Tên người nhận"></label>
-          <label>Số điện thoại<input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Số điện thoại"></label>
+          <label><span>Tên người nhận<span class="checkout-required-marker" aria-hidden="true">*</span></span><input name="name" autocomplete="name" placeholder="Tên người nhận"></label>
+          <label><span>Số điện thoại<span class="checkout-required-marker" aria-hidden="true">*</span></span><input name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="Số điện thoại"></label>
           <div class="checkout-address-fields" id="checkout-address-fields">
-            <label class="checkout-new-address-label" for="checkout-address">Địa chỉ</label>
-            <textarea id="checkout-address" name="address" autocomplete="street-address" rows="3" placeholder="Số nhà, đường, phường tại Cần Thơ..." aria-autocomplete="list" aria-controls="checkout-address-suggestions" aria-expanded="false"></textarea>
+            <label class="checkout-new-address-label" for="checkout-address"><span>Địa chỉ<span class="checkout-required-marker" aria-hidden="true">*</span></span></label>
+            <textarea id="checkout-address" name="address" autocomplete="street-address" rows="3" placeholder="Số nhà, đường, phường..." aria-autocomplete="list" aria-controls="checkout-address-suggestions" aria-expanded="false"></textarea>
             <div id="checkout-address-suggestions" class="checkout-address-suggestions" role="listbox" aria-label="Gợi ý địa chỉ" hidden></div>
-            <p id="checkout-shipping-quote" class="checkout-shipping-quote is-pending" role="status">Nhập địa chỉ nhận hàng để định vị bản đồ & tính khoảng cách từ cửa hàng (${STORE_LOCATION.shortAddress}).</p>
-            <div class="checkout-shipping-meta-row">
-              <label class="checkout-save-address"><input type="checkbox" name="saveAddress">Lưu thông tin này cho lần mua sau</label>
-              <button id="checkout-shipping-rules-btn" class="checkout-promo-view-all" type="button">Xem bảng phí vận chuyển</button>
-            </div>
+            <label class="checkout-save-address"><input type="checkbox" name="saveAddress">Lưu thông tin này cho lần mua sau</label>
           </div>
         </section>
         <section class="checkout-section checkout-delivery">
@@ -3161,10 +3198,17 @@ function renderCheckout(account, moduleView) {
                 <span class="delivery-option-title">Giao tiêu chuẩn (Trong ngày)</span>
                 <span class="delivery-option-desc">Giao theo khung giờ đã chọn</span>
               </div>
-              <span class="delivery-option-fee" id="fee-standard-label">${subtotal >= 500000 ? "Miễn phí (≥500k)" : "25.000 ₫"}</span>
+              <span class="delivery-option-fee" id="fee-standard-label">${subtotal >= 300000 ? "Miễn phí (≥300k)" : "25.000 ₫"}</span>
+            </label>
+            <label class="delivery-option-card" data-type="express">
+              <div class="delivery-option-info">
+                <span class="delivery-option-title">Giao hỏa tốc (2 giờ)</span>
+                <span class="delivery-option-desc">Ưu tiên chuyển phát nhanh</span>
+              </div>
+              <span class="delivery-option-fee">40.000 ₫</span>
             </label>
           </div>
-          <label id="checkout-delivery-time-field"><span id="checkout-delivery-time-label">Khung giờ nhận hàng</span>
+          <label id="checkout-delivery-time-field"><span>Khung giờ nhận hàng<span class="checkout-required-marker" aria-hidden="true">*</span></span>
             <select name="deliveryTime">
               <option value="">Chọn khung giờ</option>
               <option value="08:00 - 12:00">08:00 - 12:00</option>
@@ -3180,30 +3224,10 @@ function renderCheckout(account, moduleView) {
           <h2>Sản phẩm đặt hàng</h2>
           <div id="checkout-items" class="checkout-items"></div>
         </section>
-        <section class="checkout-section checkout-promotion-box" aria-label="Áp dụng khuyến mãi">
-          <div class="checkout-promotion-header">
-            <h2>Áp dụng khuyến mãi</h2>
-            <span class="checkout-promo-badge">${eligiblePromotions.length} mã phù hợp</span>
-          </div>
-          <div class="checkout-promo-picker">
-            <button id="checkout-promo-trigger" class="checkout-promo-trigger" type="button" aria-haspopup="listbox" aria-expanded="false" aria-controls="checkout-promo-list">
-              <span data-promo-selection>${eligiblePromotions.length ? `Chọn khuyến mãi (${eligiblePromotions.length} khả dụng)` : "Chưa có khuyến mãi đủ điều kiện"}</span>
-              <span class="checkout-recipient-chevron" aria-hidden="true"></span>
-            </button>
-            <div id="checkout-promo-list" class="checkout-promo-list" role="listbox" aria-label="Danh sách khuyến mãi đủ điều kiện" hidden></div>
-          </div>
-          <div class="checkout-promo-actions">
-            <div id="checkout-promo-applied-wrap" class="checkout-promo-applied-wrap" hidden>
-              <p id="checkout-promo-applied-note" class="checkout-promo-applied-note"></p>
-              <button id="checkout-promo-clear-btn" class="promo-remove-circle-btn" type="button" aria-label="Bỏ áp dụng mã khuyến mãi" title="Bỏ áp dụng mã khuyến mãi">×</button>
-            </div>
-            <button id="checkout-promo-view-details" class="checkout-promo-view-all" type="button">Xem chi tiết khuyến mãi</button>
-          </div>
-        </section>
         <section class="checkout-section checkout-payment">
           <h2>Phương thức thanh toán</h2>
-          <label class="checkout-payment-option"><input type="radio" name="payment" value="COD" checked>Tiền mặt khi nhận hàng (COD)</label>
-          <label class="checkout-payment-option"><input type="radio" name="payment" value="MOMO">Thanh toán trực tuyến qua MoMo</label>
+          <label class="checkout-payment-option"><input type="radio" name="payment" value="Thanh toán khi nhận hoa (COD)" checked>Thanh toán khi nhận hàng (COD)</label>
+          <label class="checkout-payment-option"><input type="radio" name="payment" value="Thanh toán trực tuyến">Thanh toán trực tuyến qua Momo</label>
           <div id="checkout-summary" class="checkout-summary"></div>
           <p id="checkout-error" class="form-message" role="alert" hidden></p>
           <button class="button button-primary checkout-submit" type="submit">Đặt hàng</button>
@@ -3215,148 +3239,30 @@ function renderCheckout(account, moduleView) {
   form.elements.namedItem("name").value = account.name || "";
   form.elements.namedItem("phone").value = account.phone;
 
-  const shippingQuoteNode = form.querySelector("#checkout-shipping-quote");
-  const shippingRulesBtn = form.querySelector("#checkout-shipping-rules-btn");
+  // Saved Addresses Setup (1-click auto-select)
+  const savedRecipients = storedArray(
+    `${CUSTOMER_ADDRESSES_KEY_PREFIX}${account.phone}`,
+    "Saved customer addresses",
+  ).map((entry) =>
+    normalizeSavedRecipient(entry, {
+      name: account.name,
+      phone: account.phone,
+    }),
+  );
   const addressInput = form.querySelector("#checkout-address");
   const nameInput = form.elements.namedItem("name");
   const phoneInput = form.elements.namedItem("phone");
-
-  function openShippingRulesModal() {
-    const backdrop = makeElement("div", "modal-backdrop");
-    const modal = makeElement("div", "modal-content checkout-modal-card");
-    modal.innerHTML = `
-      <h3>Bảng phí vận chuyển</h3>
-      <p class="section-hint">Điểm xuất phát (0 km): <strong>${STORE_LOCATION.name}</strong>.<br>Khoảng cách đường bộ được định vị qua <strong>OpenStreetMap Photon & OSRM Routing API</strong>.</p>
-      <div class="admin-table-wrap">
-        <table class="admin-table">
-          <thead>
-            <tr>
-              <th>Khoảng cách đường bộ</th>
-              <th>Mức phí chuẩn</th>
-              <th>Đơn từ 500.000 ₫</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr><td>Nhận tại cửa hàng (0 km)</td><td>0 ₫</td><td>0 ₫</td></tr>
-            <tr><td>Mức 1: ≤ 3 km</td><td>15.000 ₫</td><td>Miễn phí (0 ₫)</td></tr>
-            <tr><td>Mức 2: &gt; 3 km – 7 km</td><td>25.000 ₫</td><td>Miễn phí (0 ₫)</td></tr>
-            <tr><td>Mức 3: &gt; 7 km – 15 km</td><td>40.000 ₫</td><td>Miễn phí (0 ₫)</td></tr>
-            <tr><td><strong>&gt; 15 km</strong></td><td colspan="2" style="color:#b51d1d;font-weight:600">Từ chối giao tận nơi</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="modal-buttons">
-        <button type="button" class="button button-primary" id="shipping-rules-close">Đóng</button>
-      </div>
-    `;
-    backdrop.append(modal);
-    document.body.append(backdrop);
-    modal.querySelector("#shipping-rules-close").addEventListener("click", () => backdrop.remove());
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) backdrop.remove();
-    });
-  }
-  shippingRulesBtn.addEventListener("click", openShippingRulesModal);
-
-  async function executeShippingQuoteCalculation(addr, knownCoords, signal) {
-    const routeResult = await calculateRoadDistanceToAddress(addr, knownCoords, signal);
-    if (signal?.aborted) return false;
-    const ruleResult = evaluateShippingByDistance(routeResult.distanceKm, subtotal);
-    shippingQuote.calculated = true;
-    shippingQuote.loading = false;
-    shippingQuote.outOfRange = ruleResult.outOfRange;
-    shippingQuote.isFreeShip = ruleResult.isFreeShip;
-    shippingQuote.distanceKm = ruleResult.distanceKm;
-    shippingQuote.durationMinutes = routeResult.durationMinutes;
-    shippingQuote.baseFee = ruleResult.baseFee;
-    shippingQuote.fee = ruleResult.fee;
-    shippingQuote.tierLabel = ruleResult.tierLabel;
-    shippingQuote.routeSource = routeResult.routeSource;
-    shippingQuote.coords = routeResult.coords;
-    shippingQuote.addressSnapshot = addr;
-
-    const kmText = ruleResult.distanceKm.toLocaleString("vi-VN");
-    if (ruleResult.outOfRange) {
-      shippingQuoteNode.textContent = `Khoảng cách đường bộ: ${kmText} km — Vượt phạm vi giao hàng tối đa ${SHIPPING_FEE_CONFIG.maxRadiusKm} km. Vui lòng nhập địa chỉ ≤ ${SHIPPING_FEE_CONFIG.maxRadiusKm} km hoặc chọn Nhận tại cửa hàng.`;
-      shippingQuoteNode.className = "checkout-shipping-quote is-out-of-range";
-    } else if (ruleResult.isFreeShip) {
-      shippingQuoteNode.textContent = `Khoảng cách: ${kmText} km (~${routeResult.durationMinutes} phút · ${ruleResult.tierLabel}) · Miễn phí vận chuyển 0 ₫ (Đơn ≥ 500.000 ₫, miễn giảm ${currency.format(ruleResult.baseFee)}).`;
-      shippingQuoteNode.className = "checkout-shipping-quote is-free";
-      setFieldError(addressInput, "");
-    } else {
-      shippingQuoteNode.textContent = `Khoảng cách: ${kmText} km (~${routeResult.durationMinutes} phút · ${ruleResult.tierLabel}) · Phí vận chuyển: ${currency.format(ruleResult.fee)}.`;
-      shippingQuoteNode.className = "checkout-shipping-quote";
-      setFieldError(addressInput, "");
-    }
-    updateSummary();
-    return true;
-  }
-
-  function requestShippingQuote(immediate = false, knownCoords = null) {
-    window.clearTimeout(shippingQuoteTimer);
-    shippingQuoteController?.abort();
-    if (fulfillment !== "delivery") {
-      shippingQuote.calculated = true;
-      shippingQuote.loading = false;
-      shippingQuote.outOfRange = false;
-      shippingQuote.distanceKm = 0;
-      shippingQuote.fee = 0;
-      shippingQuote.tierLabel = "Nhận tại cửa hàng";
-      updateSummary();
-      return Promise.resolve(true);
-    }
-    const addr = String(addressInput.value || "").trim();
-    if (addr.length < 10) {
-      shippingQuote.calculated = false;
-      shippingQuote.loading = false;
-      shippingQuote.outOfRange = false;
-      shippingQuote.distanceKm = 0;
-      shippingQuote.fee = 0;
-      shippingQuote.tierLabel = "";
-      shippingQuote.addressSnapshot = "";
-      shippingQuoteNode.textContent = `Nhập địa chỉ nhận hàng (tối thiểu 10 ký tự) để định vị bản đồ & tính khoảng cách từ ${STORE_LOCATION.shortAddress}.`;
-      shippingQuoteNode.className = "checkout-shipping-quote is-pending";
-      updateSummary();
-      return Promise.resolve(false);
-    }
-
-    const run = async () => {
-      const controller = new AbortController();
-      shippingQuoteController = controller;
-      shippingQuote.loading = true;
-      shippingQuoteNode.textContent = "Đang định vị bản đồ & tính khoảng cách đường bộ (OSRM)...";
-      shippingQuoteNode.className = "checkout-shipping-quote is-pending";
-      updateSummary();
-      try {
-        return await executeShippingQuoteCalculation(addr, knownCoords || pendingSelectedCoords, controller.signal);
-      } catch (err) {
-        if (err?.name !== "AbortError") console.error(err);
-        return false;
-      }
-    };
-
-    if (immediate) {
-      return run();
-    }
-    shippingQuote.loading = true;
-    shippingQuoteNode.textContent = "Đang gửi yêu cầu tính khoảng cách & phí vận chuyển...";
-    shippingQuoteNode.className = "checkout-shipping-quote is-pending";
-    updateSummary();
-    return new Promise((resolve) => {
-      shippingQuoteTimer = window.setTimeout(() => {
-        run().then(resolve);
-      }, 380);
-    });
-  }
-
-  // Người nhận đã lưu
-  const savedRecipients = storedArray(`${CUSTOMER_ADDRESSES_KEY_PREFIX}${account.phone}`, "Saved customer addresses")
-    .map((entry) => normalizeSavedRecipient(entry, { name: account.name, phone: account.phone }));
   const recipientPicker = form.querySelector(".checkout-recipient-picker");
-  const recipientTrigger = form.querySelector("#checkout-saved-recipient-trigger");
-  const recipientSelection = recipientTrigger.querySelector("[data-recipient-selection]");
+  const recipientTrigger = form.querySelector(
+    "#checkout-saved-recipient-trigger",
+  );
+  const recipientSelection = recipientTrigger.querySelector(
+    "[data-recipient-selection]",
+  );
   const recipientList = form.querySelector("#checkout-saved-recipient-list");
-  const selectionPrompt = savedRecipients.length ? "Chọn người nhận đã lưu" : "Chưa có người nhận đã lưu";
+  const selectionPrompt = savedRecipients.length
+    ? "Chọn người nhận đã lưu"
+    : "Chưa có người nhận đã lưu";
   let selectedRecipientIndex = null;
 
   function closeRecipientList() {
@@ -3368,7 +3274,8 @@ function renderCheckout(account, moduleView) {
     selectedRecipientIndex = null;
     recipientSelection.textContent = selectionPrompt;
     recipientTrigger.removeAttribute("aria-label");
-    recipientList.querySelectorAll('[role="option"][aria-selected="true"]')
+    recipientList
+      .querySelectorAll('[role="option"][aria-selected="true"]')
       .forEach((option) => option.setAttribute("aria-selected", "false"));
     addressInput.readOnly = false;
   }
@@ -3379,10 +3286,9 @@ function renderCheckout(account, moduleView) {
       nameInput.value = account.name || "";
       phoneInput.value = account.phone;
       addressInput.value = "";
-      pendingSelectedCoords = null;
-      requestShippingQuote(true);
       return;
     }
+
     const recipient = savedRecipients[index];
     if (!recipient) return;
     selectedRecipientIndex = index;
@@ -3403,10 +3309,6 @@ function renderCheckout(account, moduleView) {
     setFieldError(nameInput, "");
     setFieldError(phoneInput, "");
     setFieldError(addressInput, "");
-    pendingSelectedCoords = Number.isFinite(recipient.lat) && Number.isFinite(recipient.lon)
-      ? { lat: recipient.lat, lon: recipient.lon }
-      : null;
-    requestShippingQuote(true, pendingSelectedCoords);
   }
 
   function appendRecipientOption(label, index, disabled = false) {
@@ -3463,265 +3365,26 @@ function renderCheckout(account, moduleView) {
     });
   });
 
-  // Dropdown khuyến mãi đủ điều kiện + Xem chi tiết khuyến mãi
-  const promoPicker = form.querySelector(".checkout-promo-picker");
-  const promoTrigger = form.querySelector("#checkout-promo-trigger");
-  const promoSelectionText = promoTrigger.querySelector("[data-promo-selection]");
-  const promoList = form.querySelector("#checkout-promo-list");
-  const promoAppliedWrap = form.querySelector("#checkout-promo-applied-wrap");
-  const promoAppliedNote = form.querySelector("#checkout-promo-applied-note");
-  const promoClearBtn = form.querySelector("#checkout-promo-clear-btn");
-  const promoViewDetailsBtn = form.querySelector("#checkout-promo-view-details");
-
-  function getSelectedPromoEntry() {
-    return eligiblePromotions.find((entry) => entry.promo.id === selectedPromotionId) || null;
-  }
-
-  function closePromoList() {
-    promoList.hidden = true;
-    promoTrigger.setAttribute("aria-expanded", "false");
-  }
-
-  function confirmRemovePromotion(promo, onConfirmed = null) {
-    if (!promo) return;
-    const confirmBackdrop = makeElement("div", "modal-backdrop");
-    confirmBackdrop.style.zIndex = "1100";
-    const confirmModal = makeElement("div", "modal-content");
-    let autoCloseTimer = null;
-    const closeConfirmModal = () => {
-      if (autoCloseTimer) window.clearTimeout(autoCloseTimer);
-      confirmBackdrop.remove();
-    };
-    confirmModal.append(
-      makeElement("h3", "", "Xác nhận bỏ khuyến mãi"),
-      makeElement("p", "", `Bạn có chắc chắn muốn bỏ áp dụng mã khuyến mãi ${promo.code} không?`)
-    );
-    const btnGroup = makeElement("div", "modal-buttons");
-    const cancelBtn = makeElement("button", "button", "Hủy");
-    cancelBtn.type = "button";
-    const removeBtn = makeElement("button", "button button-outline-danger", "Bỏ áp dụng");
-    removeBtn.type = "button";
-    cancelBtn.addEventListener("click", closeConfirmModal);
-    removeBtn.addEventListener("click", () => {
-      selectPromotion("");
-      if (typeof onConfirmed === "function") onConfirmed();
-      confirmModal.replaceChildren();
-      const notice = makeElement("p", "modal-success-notice", `Đã bỏ áp dụng mã khuyến mãi ${promo.code}.`);
-      notice.setAttribute("role", "status");
-      confirmModal.append(
-        makeElement("h3", "", "Đã bỏ khuyến mãi"),
-        notice
-      );
-      document.body.append(confirmBackdrop);
-      autoCloseTimer = window.setTimeout(closeConfirmModal, 3000);
-    });
-    confirmBackdrop.addEventListener("click", (e) => {
-      if (e.target === confirmBackdrop) closeConfirmModal();
-    });
-    btnGroup.append(cancelBtn, removeBtn);
-    confirmModal.append(btnGroup);
-    confirmBackdrop.append(confirmModal);
-    document.body.append(confirmBackdrop);
-  }
-
-  promoClearBtn.addEventListener("click", () => {
-    const selectedEntry = getSelectedPromoEntry();
-    if (selectedEntry) {
-      confirmRemovePromotion(selectedEntry.promo);
-    }
-  });
-
-  function openPromotionDetailModal(focusPromoId = null) {
-    const backdrop = makeElement("div", "modal-backdrop");
-    const modal = makeElement("div", "modal-content checkout-modal-card");
-    const itemsToShow = focusPromoId
-      ? evaluatedPromotions.filter((entry) => entry.promo.id === focusPromoId)
-      : evaluatedPromotions;
-
-    const heading = makeElement("h3", "", focusPromoId ? "Chi tiết chương trình khuyến mãi" : "Chi tiết bảng khuyến mãi");
-    const hint = makeElement(
-      "p",
-      "section-hint",
-      `Giá trị tiền hàng hiện tại: ${currency.format(subtotal)}. Hệ thống tự động kiểm tra điều kiện áp dụng cho đơn của bạn.`
-    );
-    const listWrap = makeElement("div", "promo-detail-list");
-
-    itemsToShow.forEach((entry) => {
-      const { promo, eligible, reason } = entry;
-      const isApplied = selectedPromotionId === promo.id;
-      const card = makeElement(
-        "article",
-        `promo-detail-card${eligible ? " is-eligible" : ""}${isApplied ? " has-remove-btn" : ""}`
-      );
-      if (isApplied) {
-        const removeCircleBtn = makeElement("button", "promo-remove-circle-btn", "×");
-        removeCircleBtn.type = "button";
-        removeCircleBtn.title = "Bỏ áp dụng mã khuyến mãi";
-        removeCircleBtn.setAttribute("aria-label", `Bỏ áp dụng mã khuyến mãi ${promo.code}`);
-        removeCircleBtn.addEventListener("click", () => {
-          confirmRemovePromotion(promo, () => {
-            backdrop.remove();
-            openPromotionDetailModal(focusPromoId);
-          });
-        });
-        card.append(removeCircleBtn);
-      }
-      const head = makeElement("div", "promo-detail-card-head");
-      head.append(
-        makeElement("span", "promo-detail-code", promo.code),
-        makeElement("span", `promo-detail-status ${eligible ? "is-ok" : "is-locked"}`, reason)
-      );
-      const benefitText = promo.discountType === "percent"
-        ? `Giảm ${promo.discountValue}%${promo.maxDiscount ? ` (tối đa ${currency.format(promo.maxDiscount)})` : ""}`
-        : `Giảm trực tiếp ${currency.format(promo.discountValue)}`;
-      const scopeText = promo.applicableGroup === "hoa"
-        ? "Đơn có sản phẩm Hoa tươi"
-        : promo.applicableGroup === "phu-kien"
-          ? "Đơn có sản phẩm Phụ kiện"
-          : "Tất cả sản phẩm";
-      card.append(
-        head,
-        makeElement("h4", "", promo.name),
-        makeElement("p", "", `Mức ưu đãi: ${benefitText}`),
-        makeElement("p", "", `Điều kiện đơn tối thiểu: ${currency.format(promo.minOrderValue || 0)} · Phạm vi: ${scopeText}`),
-        makeElement("p", "", `Thời gian áp dụng: ${promo.startDate} đến ${promo.endDate}`),
-        makeElement("p", "", `Mô tả: ${promo.description || ""}`)
-      );
-      listWrap.append(card);
-    });
-
-    const footerBtns = makeElement("div", "modal-buttons");
-    if (focusPromoId && evaluatedPromotions.length > 1) {
-      const viewAllLink = makeElement("button", "checkout-promo-view-all", "Xem tất cả khuyến mãi");
-      viewAllLink.type = "button";
-      viewAllLink.addEventListener("click", () => {
-        backdrop.remove();
-        openPromotionDetailModal(null);
-      });
-      footerBtns.append(viewAllLink);
-    }
-    const closeBtn = makeElement("button", "button button-primary", "Đóng");
-    closeBtn.type = "button";
-    closeBtn.addEventListener("click", () => backdrop.remove());
-    footerBtns.append(closeBtn);
-
-    modal.append(heading, hint, listWrap, footerBtns);
-    backdrop.append(modal);
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) backdrop.remove();
-    });
-    document.body.append(backdrop);
-  }
-
-  function selectPromotion(promoId) {
-    selectedPromotionId = promoId || "";
-    const selectedEntry = getSelectedPromoEntry();
-    if (selectedEntry) {
-      promoSelectionText.textContent = `${selectedEntry.promo.code} · ${selectedEntry.promo.name} (-${currency.format(selectedEntry.discountAmount)})`;
-      promoAppliedNote.textContent = `Đã áp dụng mã ${selectedEntry.promo.code}: tiết kiệm ${currency.format(selectedEntry.discountAmount)}`;
-      promoAppliedWrap.hidden = false;
-    } else {
-      promoSelectionText.textContent = eligiblePromotions.length
-        ? `Không áp dụng khuyến mãi (${eligiblePromotions.length} mã khả dụng)`
-        : "Chưa có khuyến mãi đủ điều kiện";
-      promoAppliedNote.textContent = "";
-      promoAppliedWrap.hidden = true;
-    }
-    promoList.querySelectorAll(".checkout-promo-item").forEach((row) => {
-      row.classList.toggle("is-selected", row.dataset.promoId === selectedPromotionId);
-    });
-    updateSummary();
-  }
-
-  function buildPromoDropdown() {
-    promoList.replaceChildren();
-    const dropdownNote = makeElement(
-      "p",
-      "checkout-promo-dropdown-note",
-      "Mỗi đơn hàng chỉ áp dụng 1 mã giảm giá"
-    );
-    promoList.append(dropdownNote);
-    const noneRow = makeElement("div", `checkout-promo-item${selectedPromotionId === "" ? " is-selected" : ""}`);
-    noneRow.dataset.promoId = "";
-    const noneBtn = makeElement("button", "checkout-promo-option");
-    noneBtn.type = "button";
-    noneBtn.setAttribute("role", "option");
-    noneBtn.append(
-      makeElement("span", "checkout-promo-option-title", "Không áp dụng khuyến mãi"),
-      makeElement("span", "checkout-promo-option-meta", eligiblePromotions.length ? "Giữ nguyên giá trị đơn hàng" : "Đơn hàng hiện chưa đạt điều kiện mã khuyến mãi")
-    );
-    noneBtn.addEventListener("click", () => {
-      closePromoList();
-      const selectedEntry = getSelectedPromoEntry();
-      if (selectedEntry) {
-        confirmRemovePromotion(selectedEntry.promo);
-      } else {
-        selectPromotion("");
-      }
-    });
-    noneRow.append(noneBtn);
-    promoList.append(noneRow);
-
-    eligiblePromotions.forEach((entry) => {
-      const { promo, discountAmount } = entry;
-      const itemRow = makeElement("div", `checkout-promo-item${selectedPromotionId === promo.id ? " is-selected" : ""}`);
-      itemRow.dataset.promoId = promo.id;
-
-      const chooseBtn = makeElement("button", "checkout-promo-option");
-      chooseBtn.type = "button";
-      chooseBtn.setAttribute("role", "option");
-      chooseBtn.append(
-        makeElement("span", "checkout-promo-option-title", `${promo.code} · ${promo.name}`),
-        makeElement("span", "checkout-promo-option-meta", `Giảm ${currency.format(discountAmount)} · Đơn từ ${currency.format(promo.minOrderValue || 0)}`)
-      );
-      chooseBtn.addEventListener("click", () => {
-        selectPromotion(promo.id);
-        closePromoList();
-      });
-
-      const detailBtn = makeElement("button", "checkout-promo-detail-btn", "Chi tiết");
-      detailBtn.type = "button";
-      detailBtn.addEventListener("click", (event) => {
-        event.stopPropagation();
-        closePromoList();
-        openPromotionDetailModal(promo.id);
-      });
-
-      itemRow.append(chooseBtn, detailBtn);
-      promoList.append(itemRow);
-    });
-  }
-
-  buildPromoDropdown();
-  promoTrigger.addEventListener("click", () => {
-    const expanded = promoTrigger.getAttribute("aria-expanded") === "true";
-    promoList.hidden = expanded;
-    promoTrigger.setAttribute("aria-expanded", String(!expanded));
-  });
-  promoPicker.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") {
-      closePromoList();
-      promoTrigger.focus();
-    }
-  });
-  document.addEventListener("click", (event) => {
-    if (!promoPicker.contains(event.target)) closePromoList();
-  });
-  promoViewDetailsBtn.addEventListener("click", () => {
-    const selectedEntry = getSelectedPromoEntry();
-    openPromotionDetailModal(selectedEntry ? selectedEntry.promo.id : null);
-  });
-
-  // Gợi ý địa chỉ Photon + tự động gửi yêu cầu tính phí ship khi nhập/chọn địa chỉ
-  const addressSuggestions = form.querySelector("#checkout-address-suggestions");
+  const addressSuggestions = form.querySelector(
+    "#checkout-address-suggestions",
+  );
   let addressSearchTimer;
   let addressSearchController;
   let activeSuggestionIndex = -1;
 
   function formatPhotonAddress(properties) {
-    const street = [properties.housenumber, properties.street || properties.name].filter(Boolean).join(" ");
-    const locality = [properties.district, properties.city, properties.state, properties.country]
-      .filter((part, index, parts) => part && parts.indexOf(part) === index);
+    const street = [
+      properties.housenumber,
+      properties.street || properties.name,
+    ]
+      .filter(Boolean)
+      .join(" ");
+    const locality = [
+      properties.district,
+      properties.city,
+      properties.state,
+      properties.country,
+    ].filter((part, index, parts) => part && parts.indexOf(part) === index);
     return [...(street ? [street] : []), ...locality].join(", ");
   }
 
@@ -3732,18 +3395,14 @@ function renderCheckout(account, moduleView) {
     activeSuggestionIndex = -1;
   }
 
-  function selectAddress(address, coords = null) {
+  function selectAddress(address) {
     addressInput.value = address;
     addressInput.readOnly = false;
-    pendingSelectedCoords = coords;
     closeAddressSuggestions();
     setFieldError(addressInput, "");
-    requestShippingQuote(true, coords);
   }
 
   addressInput.addEventListener("input", () => {
-    pendingSelectedCoords = null;
-    requestShippingQuote(false, null);
     window.clearTimeout(addressSearchTimer);
     addressSearchController?.abort();
     const query = addressInput.value.trim();
@@ -3756,39 +3415,34 @@ function renderCheckout(account, moduleView) {
       try {
         const url = new URL("https://photon.komoot.io/api/");
         url.searchParams.set("q", query);
-        url.searchParams.set("lat", String(STORE_LOCATION.lat));
-        url.searchParams.set("lon", String(STORE_LOCATION.lon));
         url.searchParams.set("limit", "6");
         url.searchParams.set("lang", "vi");
         const response = await fetch(url, { signal: controller.signal });
-        if (!response.ok) throw new Error(`Địa chỉ gợi ý không khả dụng (${response.status}).`);
+        if (!response.ok)
+          throw new Error(`Địa chỉ gợi ý không khả dụng (${response.status}).`);
         const data = await response.json();
         if (controller.signal.aborted) return;
-        const seenLabels = new Set();
-        const suggestions = [];
-        (data.features || []).forEach((feature) => {
-          const label = formatPhotonAddress(feature.properties || {});
-          if (!label || seenLabels.has(label)) return;
-          seenLabels.add(label);
-          const rawCoords = feature?.geometry?.coordinates;
-          const coords = Array.isArray(rawCoords) && rawCoords.length >= 2
-            ? { lon: Number(rawCoords[0]), lat: Number(rawCoords[1]) }
-            : null;
-          suggestions.push({ label, coords });
-        });
-        if (!suggestions.length) return;
+        const suggestions = (data.features || [])
+          .map((feature) => formatPhotonAddress(feature.properties || {}))
+          .filter(
+            (address, index, addresses) =>
+              address && addresses.indexOf(address) === index,
+          );
+        if (!suggestions.length) {
+          return;
+        }
 
         addressSuggestions.replaceChildren();
-        suggestions.forEach((item, index) => {
-          const option = makeElement("button", "checkout-address-suggestion", item.label);
+        suggestions.forEach((address, index) => {
+          const option = makeElement(
+            "button",
+            "checkout-address-suggestion",
+            address,
+          );
           option.type = "button";
           option.id = `checkout-address-suggestion-${index}`;
           option.setAttribute("role", "option");
-          if (item.coords) {
-            option.dataset.lat = String(item.coords.lat);
-            option.dataset.lon = String(item.coords.lon);
-          }
-          option.addEventListener("click", () => selectAddress(item.label, item.coords));
+          option.addEventListener("click", () => selectAddress(address));
           addressSuggestions.append(option);
         });
         addressSuggestions.hidden = false;
@@ -3805,24 +3459,32 @@ function renderCheckout(account, moduleView) {
     if (addressSuggestions.hidden || !options.length) return;
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
-      activeSuggestionIndex = (activeSuggestionIndex + (event.key === "ArrowDown" ? 1 : -1) + options.length) % options.length;
-      options.forEach((option, index) => option.setAttribute("aria-selected", String(index === activeSuggestionIndex)));
-      addressInput.setAttribute("aria-activedescendant", options[activeSuggestionIndex].id);
+      activeSuggestionIndex =
+        (activeSuggestionIndex +
+          (event.key === "ArrowDown" ? 1 : -1) +
+          options.length) %
+        options.length;
+      options.forEach((option, index) =>
+        option.setAttribute(
+          "aria-selected",
+          String(index === activeSuggestionIndex),
+        ),
+      );
+      addressInput.setAttribute(
+        "aria-activedescendant",
+        options[activeSuggestionIndex].id,
+      );
     } else if (event.key === "Enter" && activeSuggestionIndex >= 0) {
       event.preventDefault();
-      const chosen = options[activeSuggestionIndex];
-      const chosenCoords = chosen.dataset.lat && chosen.dataset.lon
-        ? { lat: Number(chosen.dataset.lat), lon: Number(chosen.dataset.lon) }
-        : null;
-      selectAddress(chosen.textContent, chosenCoords);
+      selectAddress(options[activeSuggestionIndex].textContent);
     } else if (event.key === "Escape") {
       closeAddressSuggestions();
     }
   });
 
-  // Chọn phương thức nhận hàng: Giao tận nơi vs Nhận tại cửa hàng (khớp lưu đồ)
+  // Bộ chọn hình thức nhận hàng.
   const addressFields = form.querySelector("#checkout-address-fields");
-  const deliveryTimeLabel = form.querySelector("#checkout-delivery-time-label");
+  const deliveryTypeOptions = form.querySelector("#checkout-delivery-options");
   form.querySelectorAll("[data-fulfillment]").forEach((button) => {
     button.addEventListener("click", () => {
       fulfillment = button.dataset.fulfillment;
@@ -3832,81 +3494,99 @@ function renderCheckout(account, moduleView) {
         option.setAttribute("aria-pressed", String(selected));
       });
       addressFields.hidden = fulfillment !== "delivery";
-      deliveryTimeLabel.textContent = fulfillment === "pickup" ? "Khung giờ nhận tại cửa hàng" : "Khung giờ nhận hàng";
+      deliveryTypeOptions.hidden = fulfillment !== "delivery";
+      addressInput.required = false;
+      form.querySelector("#checkout-delivery-time-field").hidden = false;
+      form.elements.namedItem("deliveryTime").required = false;
       if (fulfillment !== "delivery") {
         setFieldError(addressInput, "");
       }
-      requestShippingQuote(true);
+      updateSummary();
     });
   });
 
-  // Danh sách sản phẩm đặt hàng
+  // Bộ chọn loại giao hàng: tiêu chuẩn hoặc hỏa tốc.
+  form.querySelectorAll(".delivery-option-card").forEach((card) => {
+    card.addEventListener("click", () => {
+      deliveryType = card.dataset.type;
+      form
+        .querySelectorAll(".delivery-option-card")
+        .forEach((c) => c.classList.toggle("is-active", c === card));
+      updateSummary();
+    });
+  });
+
+  // Danh sách sản phẩm trong đơn.
   const itemList = form.querySelector("#checkout-items");
   checkoutItems.forEach((item) => {
     const flower = flowers.find((entry) => entry.id === item.id);
     const row = makeElement("article", "checkout-item");
-    const art = makeElement("span", `checkout-item-art flower-art--${flower?.style || "rose"}`, flower?.symbol || "✿");
+    const art = makeElement(
+      "span",
+      `checkout-item-art flower-art--${flower?.style || "rose"}`,
+      flower?.symbol || "✿",
+    );
     art.setAttribute("aria-hidden", "true");
     const details = makeElement("span", "checkout-item-details");
     details.append(
       makeElement("strong", "", item.name),
-      makeElement("span", "", `${item.quantity} ${item.unit}`)
+      makeElement("span", "", `${item.quantity} ${item.unit}`),
     );
-    row.append(art, details, makeElement("strong", "checkout-item-total", currency.format(item.price * item.quantity)));
+    row.append(
+      art,
+      details,
+      makeElement(
+        "strong",
+        "checkout-item-total",
+        currency.format(item.price * item.quantity),
+      ),
+    );
     itemList.append(row);
   });
 
-  // Tính và cập nhật tổng tiền đơn hàng (Tiền hàng - Khuyến mãi + Phí vận chuyển)
+  // Tính và cập nhật phần tổng kết đơn hàng.
   const summary = form.querySelector("#checkout-summary");
-  function getCalculatedTotals() {
-    const selectedPromo = getSelectedPromoEntry();
-    const discountAmount = selectedPromo ? selectedPromo.discountAmount : 0;
-    const shippingFee = fulfillment === "pickup"
-      ? 0
-      : (shippingQuote.calculated && !shippingQuote.outOfRange ? shippingQuote.fee : 0);
-    const finalTotal = Math.max(0, subtotal - discountAmount) + shippingFee;
-    return { selectedPromo, discountAmount, shippingFee, finalTotal };
-  }
-
   function updateSummary() {
     summary.replaceChildren();
-    const { selectedPromo, discountAmount, shippingFee, finalTotal } = getCalculatedTotals();
-
-    let shippingLabel = "0 ₫ (Nhận tại cửa hàng)";
+    let shippingFee = 0;
     if (fulfillment === "delivery") {
-      if (shippingQuote.loading) {
-        shippingLabel = "Đang tính khoảng cách...";
-      } else if (!shippingQuote.calculated) {
-        shippingLabel = "Chưa tính (nhập địa chỉ)";
-      } else if (shippingQuote.outOfRange) {
-        shippingLabel = `Vượt phạm vi (${shippingQuote.distanceKm.toLocaleString("vi-VN")} km > 15 km)`;
+      if (deliveryType === "express") {
+        shippingFee = subtotal >= 500000 ? 0 : 40000;
       } else {
-        const kmStr = `${shippingQuote.distanceKm.toLocaleString("vi-VN")} km`;
-        shippingLabel = shippingFee === 0
-          ? `0 ₫ (${kmStr} · Miễn phí)`
-          : `${currency.format(shippingFee)} (${kmStr})`;
+        shippingFee = subtotal >= 500000 ? 0 : 25000;
       }
     }
 
-    const subtotalLine = makeElement("div", "checkout-total-line");
-    subtotalLine.append(makeElement("span", "", "Tổng tiền hàng"), makeElement("span", "", currency.format(subtotal)));
-    summary.append(subtotalLine);
+    const finalTotal = subtotal + shippingFee;
 
-    if (selectedPromo && discountAmount > 0) {
-      const discountLine = makeElement("div", "checkout-total-line checkout-total-discount");
-      discountLine.append(
-        makeElement("span", "", `Khuyến mãi (${selectedPromo.promo.code})`),
-        makeElement("span", "", `-${currency.format(discountAmount)}`)
+    const lines = [
+      ["Tổng tiền hàng", currency.format(subtotal)],
+      [
+        "Phí giao hàng",
+        fulfillment === "pickup"
+          ? "0 ₫ (Nhận tại shop)"
+          : shippingFee === 0
+            ? "0 ₫"
+            : currency.format(shippingFee),
+      ],
+    ];
+
+    lines.forEach(([label, value]) => {
+      const line = makeElement("div", "checkout-total-line");
+      line.append(
+        makeElement("span", "", label),
+        makeElement("span", "", value),
       );
-      summary.append(discountLine);
-    }
-
-    const shipLine = makeElement("div", "checkout-total-line");
-    shipLine.append(makeElement("span", "", "Phí vận chuyển"), makeElement("span", "", shippingLabel));
-    summary.append(shipLine);
-
-    const totalLine = makeElement("div", "checkout-total-line checkout-total-final");
-    totalLine.append(makeElement("strong", "", "Tổng thanh toán"), makeElement("strong", "", currency.format(finalTotal)));
+      summary.append(line);
+    });
+    const totalLine = makeElement(
+      "div",
+      "checkout-total-line checkout-total-final",
+    );
+    totalLine.append(
+      makeElement("strong", "", "Tổng thanh toán"),
+      makeElement("strong", "", currency.format(finalTotal)),
+    );
     summary.append(totalLine);
   }
 
@@ -3914,36 +3594,55 @@ function renderCheckout(account, moduleView) {
     name: form.elements.namedItem("name"),
     phone: form.elements.namedItem("phone"),
     address: form.elements.namedItem("address"),
-    deliveryTime: form.elements.namedItem("deliveryTime")
+    deliveryTime: form.elements.namedItem("deliveryTime"),
   };
 
   function setFieldError(field, message) {
     if (!field) return;
-    const wrapper = field.closest("label") || field.closest(".checkout-address-fields") || field.parentElement;
+
+    const wrapper =
+      field.closest("label") ||
+      field.closest(".checkout-address-fields") ||
+      field.parentElement;
     if (!wrapper) return;
+
     const errorNode = wrapper.querySelector(".field-error");
     const saveAddressNode = wrapper.querySelector(".checkout-save-address");
-    field.classList.toggle("is-invalid", Boolean(message));
-    field.setAttribute("aria-invalid", String(Boolean(message)));
-    wrapper.classList.toggle("has-error", Boolean(message));
     if (message) {
+      field.classList.add("is-invalid");
+      field.setAttribute("aria-invalid", "true");
+      wrapper.classList.add("has-error");
       if (errorNode) {
         errorNode.textContent = message;
         errorNode.hidden = false;
       } else {
-        const node = makeElement("div", "field-error", message);
+        const node = document.createElement("div");
+        node.className = "field-error";
         node.setAttribute("role", "alert");
-        if (wrapper.classList.contains("checkout-address-fields") && saveAddressNode) wrapper.insertBefore(node, saveAddressNode);
-        else wrapper.append(node);
+        node.textContent = message;
+        if (
+          wrapper.classList.contains("checkout-address-fields") &&
+          saveAddressNode
+        ) {
+          wrapper.insertBefore(node, saveAddressNode);
+        } else {
+          wrapper.append(node);
+        }
       }
-    } else if (errorNode) {
-      errorNode.textContent = "";
-      errorNode.hidden = true;
+    } else {
+      field.classList.remove("is-invalid");
+      field.setAttribute("aria-invalid", "false");
+      wrapper.classList.remove("has-error");
+      if (errorNode) {
+        errorNode.textContent = "";
+        errorNode.hidden = true;
+      }
     }
   }
 
   function validateCheckoutFields() {
     let hasError = false;
+
     const nameValue = String(fieldNames.name?.value ?? "").trim();
     if (!nameValue) {
       hasError = true;
@@ -3951,16 +3650,22 @@ function renderCheckout(account, moduleView) {
     } else if (nameValue.length < 2 || /[0-9]|[^\p{L}\s'.-]/u.test(nameValue)) {
       hasError = true;
       setFieldError(fieldNames.name, "Tên người nhận không hợp lệ");
-    } else setFieldError(fieldNames.name, "");
+    } else {
+      setFieldError(fieldNames.name, "");
+    }
 
-    const phoneValue = String(fieldNames.phone?.value ?? "").replace(/[\s()-]/g, "").trim();
+    const phoneValue = String(fieldNames.phone?.value ?? "")
+      .replace(/[\s()-]/g, "")
+      .trim();
     if (!phoneValue) {
       hasError = true;
       setFieldError(fieldNames.phone, "Vui lòng nhập số điện thoại");
     } else if (!/^0\d{9}$/.test(phoneValue)) {
       hasError = true;
       setFieldError(fieldNames.phone, "Số điện thoại không hợp lệ");
-    } else setFieldError(fieldNames.phone, "");
+    } else {
+      setFieldError(fieldNames.phone, "");
+    }
 
     if (fulfillment === "delivery") {
       const addressValue = String(fieldNames.address?.value ?? "").trim();
@@ -3970,124 +3675,49 @@ function renderCheckout(account, moduleView) {
       } else if (addressValue.length < 10) {
         hasError = true;
         setFieldError(fieldNames.address, "Địa chỉ không hợp lệ");
-      } else setFieldError(fieldNames.address, "");
+      } else {
+        setFieldError(fieldNames.address, "");
+      }
     } else {
       setFieldError(fieldNames.address, "");
     }
 
-    if (!String(fieldNames.deliveryTime?.value ?? "").trim()) {
+    const timeValue = String(fieldNames.deliveryTime?.value ?? "").trim();
+    if (!timeValue) {
       hasError = true;
-      setFieldError(fieldNames.deliveryTime, "Vui lòng chọn khung giờ nhận hàng");
-    } else setFieldError(fieldNames.deliveryTime, "");
+      setFieldError(
+        fieldNames.deliveryTime,
+        "Vui lòng chọn khung giờ nhận hàng",
+      );
+    } else {
+      setFieldError(fieldNames.deliveryTime, "");
+    }
 
     return !hasError;
   }
 
   Object.values(fieldNames).forEach((field) => {
-    field?.addEventListener("input", () => setFieldError(field, ""));
-    field?.addEventListener("change", () => setFieldError(field, ""));
+    if (!field) return;
+    const clearError = () => {
+      setFieldError(field, "");
+    };
+    field.addEventListener("input", clearError);
+    field.addEventListener("change", clearError);
   });
 
-  // Lưu đơn hàng vào CSDL (localStorage), cập nhật tồn kho sản phẩm, gửi xác nhận và chuyển trang Theo dõi đơn hàng
-  function persistOrderAndRedirect(order) {
-    const orders = storedArray(CUSTOMER_ORDERS_KEY, "Saved demo orders");
-    orders.unshift(order);
-    localStorage.setItem(CUSTOMER_ORDERS_KEY, JSON.stringify(orders));
-    adjustFlowerStock(order.items, -1);
-    if (!isDirectPurchase) saveCustomerCart(account.phone, []);
-    location.assign(`pages/customer/customer-orders.html?placed=${encodeURIComponent(order.id)}`);
-  }
+  updateSummary();
 
-  // Modal cổng thanh toán MoMo (tạo link mã hóa -> khách thanh toán -> nhận Webhook MoMo -> lưu đơn)
-  function openMomoPaymentModal(orderDraft) {
-    const momoReq = createMomoPaymentRequest(orderDraft);
-    const backdrop = makeElement("div", "modal-backdrop");
-    const modal = makeElement("div", "modal-content checkout-modal-card");
-    modal.innerHTML = `
-      <div class="momo-modal-header">
-        <span class="momo-badge" aria-hidden="true">MoMo</span>
-        <div>
-          <h3 style="margin:0">Thanh toán trực tuyến MoMo</h3>
-          <p class="section-hint" style="margin:2px 0 0">Đã tạo Link Thanh toán & mã hóa tham số chuẩn MoMo</p>
-        </div>
-      </div>
-      <div class="momo-qr-box">
-        <svg viewBox="0 0 120 120" aria-label="Mã QR thanh toán MoMo minh họa">
-          <rect width="120" height="120" rx="8" fill="#fff" stroke="#a50064" stroke-width="3"/>
-          <rect x="12" y="12" width="28" height="28" fill="none" stroke="#a50064" stroke-width="4"/>
-          <rect x="20" y="20" width="12" height="12" fill="#a50064"/>
-          <rect x="80" y="12" width="28" height="28" fill="none" stroke="#a50064" stroke-width="4"/>
-          <rect x="88" y="20" width="12" height="12" fill="#a50064"/>
-          <rect x="12" y="80" width="28" height="28" fill="none" stroke="#a50064" stroke-width="4"/>
-          <rect x="20" y="88" width="12" height="12" fill="#a50064"/>
-          <path d="M50 16h8v8h-8zM64 16h8v16h-8zM50 32h8v16h-8zM48 56h16v8H48zM72 48h16v8H72zM96 48h12v16H96zM52 72h12v12H52zM72 68h8v20h-8zM88 76h20v8H88zM52 96h24v12H52zM84 92h24v16H84z" fill="#41383a"/>
-        </svg>
-        <span style="font-size:.82rem;color:#a50064;font-weight:600">Quét mã QR bằng ứng dụng MoMo để thanh toán</span>
-      </div>
-      <dl class="momo-meta-grid">
-        <dt>Mã đơn hàng</dt><dd>#${orderDraft.id}</dd>
-        <dt>Số tiền</dt><dd>${currency.format(orderDraft.total)}</dd>
-        <dt>Mã yêu cầu</dt><dd>${momoReq.requestId}</dd>
-        <dt>Chữ ký MoMo</dt><dd>${momoReq.signature}</dd>
-      </dl>
-      <p id="momo-webhook-status" class="section-hint" style="margin:10px 0 0">Nhấn xác nhận bên dưới sau khi thanh toán để hệ thống nhận Webhook từ MoMo và hoàn tất lưu đơn hàng.</p>
-      <div class="modal-buttons">
-        <button type="button" class="button" id="momo-cancel-btn">Quay lại</button>
-        <button type="button" class="button button-primary" id="momo-confirm-btn">Xác nhận đã thanh toán MoMo</button>
-      </div>
-    `;
-    backdrop.append(modal);
-    document.body.append(backdrop);
-
-    modal.querySelector("#momo-cancel-btn").addEventListener("click", () => backdrop.remove());
-    backdrop.addEventListener("click", (e) => {
-      if (e.target === backdrop) backdrop.remove();
-    });
-    modal.querySelector("#momo-confirm-btn").addEventListener("click", () => {
-      const confirmBtn = modal.querySelector("#momo-confirm-btn");
-      const statusText = modal.querySelector("#momo-webhook-status");
-      confirmBtn.disabled = true;
-      statusText.textContent = "Đã nhận Webhook MoMo báo nhận tiền thành công! Đang lưu đơn hàng và gửi thông báo xác nhận...";
-      window.setTimeout(() => {
-        const nowIso = new Date().toISOString();
-        orderDraft.paymentStatus = "Đã thanh toán";
-        orderDraft.paidAt = nowIso;
-        orderDraft.momoTransId = `MOMO-${Math.floor(10000000 + Math.random() * 90000000)}`;
-        orderDraft.momoSignature = momoReq.signature;
-        orderDraft.confirmationSentAt = nowIso;
-        backdrop.remove();
-        persistOrderAndRedirect(orderDraft);
-      }, 300);
-    });
-  }
-
-  requestShippingQuote(true);
-
-  // Xử lý khi nhấn nút "Đặt hàng" theo đúng lưu đồ + kiểm tra khoảng cách giao hàng
-  form.addEventListener("submit", async (event) => {
+  // Xử lý gửi form.
+  form.addEventListener("submit", (event) => {
     event.preventDefault();
-    const submitBtn = form.querySelector(".checkout-submit");
+    const error = form.querySelector("#checkout-error");
+    error.hidden = true;
     const data = new FormData(form);
     const name = String(data.get("name")).trim();
     const phone = String(data.get("phone")).replace(/[\s()-]/g, "");
     const address = String(data.get("address")).trim();
-    const error = form.querySelector("#checkout-error");
-    error.hidden = true;
-    if (!validateCheckoutFields()) return;
 
-    if (fulfillment === "delivery" && (!shippingQuote.calculated || shippingQuote.loading || shippingQuote.addressSnapshot !== address)) {
-      submitBtn.disabled = true;
-      await requestShippingQuote(true, pendingSelectedCoords);
-      submitBtn.disabled = false;
-    }
-
-    if (fulfillment === "delivery" && shippingQuote.outOfRange) {
-      setFieldError(
-        fieldNames.address,
-        `Khoảng cách ${shippingQuote.distanceKm.toLocaleString("vi-VN")} km vượt phạm vi giao hàng tối đa ${SHIPPING_FEE_CONFIG.maxRadiusKm} km`
-      );
-      error.textContent = `Không thể đặt giao tận nơi cho địa chỉ cách cửa hàng ${shippingQuote.distanceKm.toLocaleString("vi-VN")} km.`;
-      error.hidden = false;
+    if (!validateCheckoutFields()) {
       return;
     }
 
@@ -4096,64 +3726,64 @@ function renderCheckout(account, moduleView) {
       return isProductDiscontinued(flower) || item.quantity > flower.stock;
     });
     if (unavailable) {
-      error.textContent = `Sản phẩm "${unavailable.name}" hiện đã ngừng kinh doanh hoặc vượt quá hàng có sẵn. Vui lòng cập nhật giỏ hàng.`;
+      error.textContent = `Số lượng ${unavailable.name} hiện vượt quá hàng có sẵn. Vui lòng cập nhật giỏ hàng.`;
       error.hidden = false;
       return;
     }
-
-    if (fulfillment === "delivery" && data.get("saveAddress") === "on" && !savedRecipients.some((recipient) => recipient.name === name && recipient.phone === phone && recipient.address === address)) {
-      const savedEntry = {
-        name,
-        phone,
-        address,
-        ...(Number.isFinite(shippingQuote.coords?.lat) && Number.isFinite(shippingQuote.coords?.lon)
-          ? { lat: shippingQuote.coords.lat, lon: shippingQuote.coords.lon }
-          : {})
-      };
-      savedRecipients.push(savedEntry);
-      localStorage.setItem(`${CUSTOMER_ADDRESSES_KEY_PREFIX}${account.phone}`, JSON.stringify(savedRecipients));
+    if (
+      fulfillment === "delivery" &&
+      data.get("saveAddress") === "on" &&
+      !savedRecipients.some(
+        (recipient) =>
+          recipient.name === name &&
+          recipient.phone === phone &&
+          recipient.address === address,
+      )
+    ) {
+      savedRecipients.push({ name, phone, address });
+      localStorage.setItem(
+        `${CUSTOMER_ADDRESSES_KEY_PREFIX}${account.phone}`,
+        JSON.stringify(savedRecipients),
+      );
     }
 
-    const { selectedPromo, discountAmount, shippingFee, finalTotal } = getCalculatedTotals();
-    const paymentMethod = String(data.get("payment")) === "MOMO" ? "MOMO" : "COD";
-    const existingOrders = storedArray(CUSTOMER_ORDERS_KEY, "Saved demo orders");
-    const nowIso = new Date().toISOString();
+    let shippingFee = 0;
+    if (fulfillment === "delivery") {
+      shippingFee =
+        deliveryType === "express"
+          ? subtotal >= 500000
+            ? 0
+            : 40000
+          : subtotal >= 500000
+            ? 0
+            : 25000;
+    }
+    const finalTotal = subtotal + shippingFee;
 
-    const orderDraft = {
-      id: generateOrderCode(existingOrders),
+    const orders = storedArray(CUSTOMER_ORDERS_KEY, "Saved demo orders");
+    const order = {
+      id: `HX${Date.now()}`,
       customerPhone: account.phone,
       customerName: name,
       phone,
       fulfillment,
       deliveryType: fulfillment === "delivery" ? deliveryType : "pickup",
-      address: fulfillment === "delivery" ? address : `Nhận trực tiếp tại ${STORE_LOCATION.shortAddress}`,
+      address: fulfillment === "delivery" ? address : "",
       deliveryTime: String(data.get("deliveryTime")),
-      distanceKm: fulfillment === "delivery" ? shippingQuote.distanceKm : 0,
-      shippingTierLabel: fulfillment === "delivery" ? shippingQuote.tierLabel : "Nhận tại cửa hàng",
-      paymentMethod,
-      payment: paymentMethod === "MOMO" ? "Thanh toán trực tuyến MoMo" : "Tiền mặt khi nhận hàng (COD)",
-      paymentStatus: "Chưa thanh toán",
+      payment: String(data.get("payment")),
       note: String(data.get("note")).trim(),
       items: checkoutItems.map((item) => ({ ...item })),
       subtotal,
-      promotionCode: selectedPromo ? selectedPromo.promo.code : "",
-      promotionName: selectedPromo ? selectedPromo.promo.name : "",
-      discountAmount,
       shippingFee,
       total: finalTotal,
       status: "Chờ xác nhận",
-      confirmationEmailSent: true,
-      confirmationSentAt: nowIso,
-      createdAt: nowIso
+      createdAt: new Date().toISOString(),
     };
-
-    if (paymentMethod === "MOMO") {
-      openMomoPaymentModal(orderDraft);
-      return;
-    }
-
-    // Nhánh Tiền mặt (COD): Tạo đơn hàng (Trạng thái: Chưa thanh toán) -> Lưu CSDL & cập nhật tồn kho -> Gửi xác nhận -> 200 OK -> Theo dõi đơn hàng
-    persistOrderAndRedirect(orderDraft);
+    orders.unshift(order);
+    localStorage.setItem(CUSTOMER_ORDERS_KEY, JSON.stringify(orders));
+    adjustFlowerStock(order.items, -1);
+    if (!isDirectPurchase) saveCustomerCart(account.phone, []);
+    location.assign("pages/customer/customer-orders.html");
   });
 
   moduleView.append(form);
