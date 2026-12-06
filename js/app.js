@@ -14,7 +14,7 @@ const CART_KEY_PREFIX = "hoaxinh-demo-cart:";
 const PROMOTIONS_STORAGE_KEY = "hoaxinh-demo-promotions";
 const STOCK_OVERRIDES_KEY = "hoaxinh-demo-stock-overrides";
 const DEMO_DATA_VERSION_KEY = "hoaxinh-demo-data-version";
-const CURRENT_DEMO_DATA_VERSION = "2026-complete-demo-v4";
+const CURRENT_DEMO_DATA_VERSION = "2026-complete-demo-v5";
 const CLEARED_DEMO_DATA_STATE = `${CURRENT_DEMO_DATA_VERSION}:cleared`;
 
 function isProductDiscontinued(product) {
@@ -330,7 +330,7 @@ function storedArray(key, description) {
 }
 
 const REVIEW_MIN_IMAGES = 2;
-const REVIEW_CREATE_WINDOW_MS = 24 * 60 * 60 * 1000;
+const REVIEW_CREATE_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 const REVIEW_EDIT_WINDOW_MS = 15 * 24 * 60 * 60 * 1000;
 
 function isOrderCompleted(order) {
@@ -566,7 +566,7 @@ function resetToInitialDemoData() {
     ])
   );
 
-  // 4. Danh sách đơn hàng mẫu bao phủ đầy đủ luồng Bán hàng -> Vận chuyển -> Khách hàng đánh giá (24h / 15 ngày)
+  // 4. Danh sách đơn hàng mẫu bao phủ đầy đủ luồng Bán hàng -> Vận chuyển -> Khách hàng đánh giá (30 ngày / 15 ngày)
   const demoOrders = [
     {
       id: "HX-2601",
@@ -722,7 +722,7 @@ function resetToInitialDemoData() {
       paymentMethod: "MOMO",
       payment: "Thanh toán trực tuyến MoMo",
       paymentStatus: "Đã thanh toán",
-      paidAt: new Date(now - 4 * hourMs).toISOString(),
+      paidAt: new Date(now - 5 * dayMs - 2 * hourMs).toISOString(),
       items: [
         { id: "rose-pink", name: "Hoa hồng phấn", price: 22000, unit: "cành", quantity: 4 },
         { id: "baby-breath", name: "Baby trắng", price: 28000, unit: "bó nhỏ", quantity: 2 }
@@ -734,8 +734,8 @@ function resetToInitialDemoData() {
       status: "Đã giao",
       shipperPhone,
       shipperName,
-      createdAt: new Date(now - 4 * hourMs).toISOString(),
-      deliveredAt: new Date(now - 3 * hourMs).toISOString()
+      createdAt: new Date(now - 5 * dayMs - 2 * hourMs).toISOString(),
+      deliveredAt: new Date(now - 5 * dayMs).toISOString()
     },
     {
       id: "HX-2607",
@@ -751,7 +751,7 @@ function resetToInitialDemoData() {
       paymentMethod: "COD",
       payment: "Tiền mặt khi nhận hàng (COD)",
       paymentStatus: "Đã thanh toán",
-      paidAt: new Date(now - 36 * hourMs).toISOString(),
+      paidAt: new Date(now - 35 * dayMs).toISOString(),
       codCollectedBy: shipperName,
       items: [
         { id: "floral-foam", name: "Xốp cắm hoa", price: 15000, unit: "miếng", quantity: 4 },
@@ -764,8 +764,8 @@ function resetToInitialDemoData() {
       status: "Đã giao",
       shipperPhone,
       shipperName,
-      createdAt: new Date(now - 38 * hourMs).toISOString(),
-      deliveredAt: new Date(now - 36 * hourMs).toISOString()
+      createdAt: new Date(now - 35 * dayMs - 2 * hourMs).toISOString(),
+      deliveredAt: new Date(now - 35 * dayMs).toISOString()
     },
     {
       id: "HX-2608",
@@ -4104,7 +4104,7 @@ function renderReviews(account, moduleView) {
     const expiredBox = makeElement("div", "empty-state");
     expiredBox.append(
       makeElement("h2", "", "Đã quá thời hạn gửi đánh giá"),
-      makeElement("p", "", "Đơn hàng chỉ được gửi đánh giá mới trong vòng 24 giờ kể từ khi giao thành công."),
+      makeElement("p", "", "Đơn hàng chỉ được gửi đánh giá mới trong vòng 30 ngày kể từ khi giao thành công."),
       Object.assign(makeElement("a", "button button-primary", "Quay lại đơn hàng"), { href: "pages/customer/customer-orders.html" })
     );
     moduleView.append(expiredBox);
@@ -4301,7 +4301,7 @@ function renderReviews(account, moduleView) {
     const latestEligibility = evaluateOrderReviewEligibility(account.phone, order);
     if (!latestEligibility.canCreate && !latestEligibility.canEdit) {
       message.textContent = latestEligibility.state === "expired_create"
-        ? "Đơn hàng đã quá hạn 24 giờ để gửi đánh giá mới."
+        ? "Đơn hàng đã quá hạn 30 ngày để gửi đánh giá mới."
         : "Đánh giá của đơn hàng này đã quá hạn 15 ngày để chỉnh sửa.";
       message.hidden = false;
       return;

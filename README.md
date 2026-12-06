@@ -52,10 +52,10 @@ Sau đó mở trình duyệt tại:
 
 ### Lệnh làm mới / xóa dữ liệu trong DevTools Console (F12)
 
-Lần đầu mở ứng dụng, hệ thống tự động nạp bộ dữ liệu mẫu chuẩn hóa **`2026-complete-demo-v4`**. Khi đã kiểm thử xong và muốn dựng lại bộ dữ liệu mẫu `complete v4` ban đầu hoặc xóa trắng dữ liệu, nhấn **`F12` → chọn tab `Console`** trên trình duyệt và chạy lệnh tương ứng:
+Lần đầu mở ứng dụng, hệ thống tự động nạp bộ dữ liệu mẫu chuẩn hóa **`2026-complete-demo-v5`**. Khi đã kiểm thử xong và muốn dựng lại bộ dữ liệu mẫu `complete v5` ban đầu hoặc xóa trắng dữ liệu, nhấn **`F12` → chọn tab `Console`** trên trình duyệt và chạy lệnh tương ứng:
 
 ```js
-// 1. Khôi phục toàn bộ giỏ hàng, đơn hàng, đánh giá, tồn kho về bản mẫu complete v4 ban đầu:
+// 1. Khôi phục toàn bộ giỏ hàng, đơn hàng, đánh giá, tồn kho về bản mẫu complete v5 ban đầu:
 resetDemoData();
 
 // 2. Xóa sạch toàn bộ dữ liệu (đơn hàng, đánh giá, giỏ hàng, địa chỉ lưu) để test trên dữ liệu trống:
