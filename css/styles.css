@@ -1494,6 +1494,17 @@ a { color: inherit; }
   font-size: .9rem;
   line-height: 1.45;
 }
+.modal-error-notice {
+  margin: 8px 0 0;
+  padding: 10px 14px;
+  border: 1px solid #efb3b8;
+  border-left: 4px solid #c62828;
+  border-radius: 8px;
+  background: #fff5f6;
+  color: #9f1d20;
+  font-size: .9rem;
+  line-height: 1.45;
+}
 
 /* 5. Customer Profile & Address Book */
 .profile-layout {

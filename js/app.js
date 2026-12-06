@@ -2453,17 +2453,48 @@ function renderFlowerProducts(account) {
   drawProducts();
 }
 
+function showActionNoticeModal({ title, message, variant = "success", durationMs = 3000 }) {
+  document.querySelectorAll(".modal-backdrop--notice").forEach((el) => el.remove());
+  const backdrop = makeElement("div", "modal-backdrop modal-backdrop--notice");
+  const modal = makeElement("div", "modal-content");
+  const noticeClass = variant === "error" ? "modal-error-notice" : "modal-success-notice";
+  const notice = makeElement("p", noticeClass, message);
+  notice.setAttribute("role", variant === "error" ? "alert" : "status");
+  modal.append(
+    makeElement("h3", "", title),
+    notice
+  );
+  let autoCloseTimer = null;
+  const closeModal = () => {
+    if (autoCloseTimer) window.clearTimeout(autoCloseTimer);
+    backdrop.remove();
+  };
+  backdrop.addEventListener("click", (event) => {
+    if (event.target === backdrop) closeModal();
+  });
+  backdrop.append(modal);
+  document.body.append(backdrop);
+  autoCloseTimer = window.setTimeout(closeModal, durationMs);
+}
+
 function addFlowerToCart(account, flower, quantity, message) {
+  if (message) message.hidden = true;
   if (!Number.isInteger(quantity) || quantity < 1 || quantity > flower.stock) {
-    message.textContent = `Số lượng ${flower.name} phải từ 1 đến ${flower.stock} ${flower.unit}.`;
-    message.hidden = false;
+    showActionNoticeModal({
+      title: "Số lượng không hợp lệ",
+      message: `Số lượng "${flower.name}" phải từ 1 đến ${flower.stock} ${flower.unit}.`,
+      variant: "error"
+    });
     return false;
   }
   const cart = getCustomerCart(account.phone);
   const item = cart.find((entry) => entry.id === flower.id);
   if (item && item.quantity + quantity > flower.stock) {
-    message.textContent = `Giỏ hàng đã có ${item.quantity} ${flower.unit}; số lượng tồn của ${flower.name} là ${flower.stock}.`;
-    message.hidden = false;
+    showActionNoticeModal({
+      title: "Không thể thêm vào giỏ hàng",
+      message: `Giỏ hàng đã có ${item.quantity} ${flower.unit} "${flower.name}"; số lượng tồn hiện tại là ${flower.stock} ${flower.unit}.`,
+      variant: "error"
+    });
     return false;
   }
   if (item) {
@@ -2473,8 +2504,11 @@ function addFlowerToCart(account, flower, quantity, message) {
   }
   saveCustomerCart(account.phone, cart);
   updateCartCount(account.phone);
-  message.textContent = `✓ Đã thêm ${quantity} ${flower.unit} ${flower.name} vào giỏ hàng.`;
-  message.hidden = false;
+  showActionNoticeModal({
+    title: "Thêm vào giỏ hàng thành công",
+    message: `Đã thêm ${quantity} ${flower.unit} "${flower.name}" vào giỏ hàng.`,
+    variant: "success"
+  });
   return true;
 }
 
@@ -2589,8 +2623,12 @@ function renderProductDetail(account) {
     buyButton.addEventListener("click", () => {
       const amount = Number(quantity.value);
       if (!Number.isInteger(amount) || amount < 1 || amount > product.stock) {
-        formMessage.textContent = `Số lượng ${product.name} phải từ 1 đến ${product.stock} ${product.unit}.`;
-        formMessage.hidden = false;
+        formMessage.hidden = true;
+        showActionNoticeModal({
+          title: "Số lượng không hợp lệ",
+          message: `Số lượng "${product.name}" phải từ 1 đến ${product.stock} ${product.unit}.`,
+          variant: "error"
+        });
         return;
       }
       const checkout = new URL("pages/customer/customer-place-order.html", document.baseURI);
@@ -2926,19 +2964,25 @@ function renderCart(account, moduleView) {
       quantity.disabled = true;
       increment.disabled = true;
     } else {
-      const syncQuantity = () => {
-        let nextQuantity = Number(quantity.value);
-        if (!Number.isFinite(nextQuantity)) return;
+      const syncQuantity = ({ commitEmpty = false } = {}) => {
+        const rawValue = quantity.value.trim();
+        if (rawValue === "" && !commitEmpty) return;
+        let nextQuantity = rawValue === "" ? NaN : Number(rawValue);
         let clampedToMax = false;
-        if (nextQuantity > availableStock) {
+        if (Number.isFinite(nextQuantity) && nextQuantity > availableStock) {
           nextQuantity = availableStock;
           quantity.value = String(availableStock);
           clampedToMax = true;
         }
         if (!Number.isInteger(nextQuantity) || nextQuantity < 1) {
-          feedback.textContent = `Số lượng ${item.name} tối thiểu là 1 ${item.unit}.`;
-          feedback.hidden = false;
-          return;
+          nextQuantity = 1;
+          quantity.value = "1";
+          feedback.hidden = true;
+          showActionNoticeModal({
+            title: "Số lượng không hợp lệ",
+            message: `Số lượng "${item.name}" tối thiểu là 1 ${item.unit}.`,
+            variant: "error"
+          });
         }
         delete item.autoAdjustedFrom;
         if (clampedToMax) {
@@ -2951,6 +2995,11 @@ function renderCart(account, moduleView) {
             details.append(rowAdjustNote);
           }
           rowAdjustNote.textContent = `Số lượng vượt tồn kho hiện tại nên đã được tự động đưa về mức tối đa ${availableStock} ${item.unit}.`;
+          showActionNoticeModal({
+            title: "Đã điều chỉnh số lượng",
+            message: `Số lượng "${item.name}" vượt tồn kho hiện tại nên đã được đưa về mức tối đa ${availableStock} ${item.unit}.`,
+            variant: "error"
+          });
         } else if (rowAdjustNote) {
           rowAdjustNote.remove();
           rowAdjustNote = null;
@@ -2972,15 +3021,19 @@ function renderCart(account, moduleView) {
       decrement.addEventListener("click", () => {
         quantity.value = String(Math.max(1, Number(quantity.value) - 1));
         updateStepperState();
-        syncQuantity();
+        syncQuantity({ commitEmpty: true });
       });
       increment.addEventListener("click", () => {
         quantity.value = String(Math.min(availableStock, Number(quantity.value) + 1));
         updateStepperState();
-        syncQuantity();
+        syncQuantity({ commitEmpty: true });
       });
       quantity.addEventListener("input", () => {
         syncQuantity();
+        updateStepperState();
+      });
+      quantity.addEventListener("change", () => {
+        syncQuantity({ commitEmpty: true });
         updateStepperState();
       });
       updateStepperState();
@@ -3019,18 +3072,34 @@ function renderCart(account, moduleView) {
     const { discontinuedItems, overStockItems } = getCartValidationIssues();
     if (discontinuedItems.length || overStockItems.length) {
       event.preventDefault();
-      const reasons = [];
-      if (discontinuedItems.length) {
-        reasons.push(`${discontinuedItems.map((i) => `"${i.name}"`).join(", ")} đã ngừng kinh doanh`);
+      feedback.hidden = true;
+      let noticeMessage = "";
+      if (discontinuedItems.length && !overStockItems.length) {
+        const names = discontinuedItems.map((i) => `"${i.name}"`).join(", ");
+        noticeMessage = `Vui lòng xóa sản phẩm đã ngừng kinh doanh (${names}) khỏi giỏ hàng trước khi đặt hàng.`;
+      } else if (!discontinuedItems.length && overStockItems.length) {
+        const outOfStockOnly = overStockItems.every(({ stock }) => stock <= 0);
+        if (outOfStockOnly) {
+          const names = overStockItems.map(({ entry }) => `"${entry.name}"`).join(", ");
+          noticeMessage = `Vui lòng xóa sản phẩm tạm hết hàng (${names}) khỏi giỏ hàng trước khi đặt hàng.`;
+        } else {
+          const detailsText = overStockItems
+            .map(({ entry, stock }) => `"${entry.name}" (còn ${stock} ${entry.unit})`)
+            .join(", ");
+          noticeMessage = `Số lượng ${detailsText} vượt tồn kho hiện tại. Vui lòng điều chỉnh hoặc xóa khỏi giỏ hàng trước khi đặt hàng.`;
+        }
+      } else {
+        const discNames = discontinuedItems.map((i) => `"${i.name}"`).join(", ");
+        const stockNames = overStockItems
+          .map(({ entry, stock }) => (stock <= 0 ? `"${entry.name}" (tạm hết hàng)` : `"${entry.name}" (còn ${stock} ${entry.unit})`))
+          .join(", ");
+        noticeMessage = `Vui lòng xóa sản phẩm đã ngừng kinh doanh (${discNames}) và kiểm tra lại ${stockNames} trong giỏ hàng trước khi đặt hàng.`;
       }
-      if (overStockItems.length) {
-        reasons.push(
-          `${overStockItems.map(({ entry, stock }) => `"${entry.name}" (còn ${stock} ${entry.unit})`).join(", ")} vượt số lượng tồn kho hiện tại`
-        );
-      }
-      feedback.textContent = `Chưa thể chuyển sang Đặt hàng: ${reasons.join("; ")}. Vui lòng xóa hoặc điều chỉnh lại số lượng trong giỏ hàng.`;
-      feedback.hidden = false;
-      feedback.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      showActionNoticeModal({
+        title: "Chưa thể đặt hàng",
+        message: noticeMessage,
+        variant: "error"
+      });
     }
   });
   summary.append(checkout);
